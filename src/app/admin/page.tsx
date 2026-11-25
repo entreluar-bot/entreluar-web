@@ -52,6 +52,13 @@ type TrafficPeriod = {
   sources: TrafficSourceStat[];
   topPages: Array<{ path: string; visits: number }>;
   pillars: Array<{ label: string; visits: number }>;
+  visitorJourneys: Array<{
+    id: string;
+    source: TrafficSourceStat["source"];
+    lastVisitedAt: string;
+    visits: number;
+    pages: Array<{ path: string; visits: number; lastVisitedAt: string }>;
+  }>;
 };
 
 type TrafficAnalytics = {
@@ -59,11 +66,14 @@ type TrafficAnalytics = {
   periods: {
     today: TrafficPeriod;
     last7: TrafficPeriod;
+    last15: TrafficPeriod;
     last30: TrafficPeriod;
     all: TrafficPeriod;
   };
   recentConversions: Array<{ email: string; path?: string | null; source?: string | null; created_at: string }>;
 };
+
+type TrafficPeriodKey = "today" | "last7" | "last15" | "last30";
 
 type LuanaMemory = {
   id: string;
@@ -119,6 +129,12 @@ const EMPTY_POLL: EditingPoll = { id: null, question: "", options: ["", ""], act
 const formatPostDate = (value?: string) => value
   ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(value))
   : "Sem data";
+
+const formatTrafficDateTime = (value: string) => new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  dateStyle: "short",
+  timeStyle: "short",
+}).format(new Date(value));
 
 const toDateInputValue = (value?: string) => {
   if (!value) return "";
@@ -319,6 +335,7 @@ export default function AdminDashboard() {
   const [publicationAutomations, setPublicationAutomations] = useState<PublicationAutomation[]>([]);
   const [trafficAnalytics, setTrafficAnalytics] = useState<TrafficAnalytics | null>(null);
   const [trafficAnalyticsStatus, setTrafficAnalyticsStatus] = useState("Carregando tráfego...");
+  const [selectedTrafficPeriod, setSelectedTrafficPeriod] = useState<TrafficPeriodKey>("last30");
 
   const [memories, setMemories] = useState<LuanaMemory[]>([]);
   const [comments, setComments] = useState<SiteComment[]>([]);
@@ -1577,10 +1594,12 @@ export default function AdminDashboard() {
   const trafficPeriods = trafficAnalytics ? [
     trafficAnalytics.periods.today,
     trafficAnalytics.periods.last7,
+    trafficAnalytics.periods.last15,
     trafficAnalytics.periods.last30,
     trafficAnalytics.periods.all,
   ] : [];
-  const trafficSourceRows = trafficAnalytics?.periods.last30.sources || [];
+  const selectedTraffic = trafficAnalytics?.periods[selectedTrafficPeriod];
+  const trafficSourceRows = selectedTraffic?.sources || [];
   const pendingCommentsCount = comments.filter((comment) => comment.status === "pending").length;
 
   const tabButtonClass = (tab: typeof activeTab) => `flex-1 whitespace-nowrap py-4 px-2 uppercase font-bold tracking-widest rounded-t-xl transition-colors text-xs md:text-sm ${activeTab === tab ? "bg-[var(--color-wine)] text-[var(--color-gold)] border-t border-x border-[var(--color-wine-light)]" : "bg-transparent text-[var(--color-gold-light)] opacity-50"}`;
@@ -1605,8 +1624,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.43</p>
-                <p>Atualizado em 15/11/2026 às 20:59</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.44</p>
+                <p>Atualizado em 24/11/2026 às 23:14</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />
@@ -2687,7 +2706,7 @@ export default function AdminDashboard() {
 
                 {trafficAnalytics ? (
                   <>
-                    <div className="grid gap-3 md:grid-cols-4">
+                    <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-5">
                       {trafficPeriods.map((period) => (
                         <div key={period.label} className="rounded-xl border border-[var(--color-wine-light)] bg-[#1a0f12] p-4">
                           <p className="text-xs uppercase tracking-widest text-[var(--color-gold-light)] opacity-60">{period.label}</p>
@@ -2696,14 +2715,26 @@ export default function AdminDashboard() {
                         </div>
                       ))}
                     </div>
+                    <section className="rounded-2xl border border-[var(--color-gold)] bg-[var(--color-wine-dark)] p-5">
+                      <p className="eyebrow">Detalhe dos acessos</p>
+                      <h3 className="mt-2 font-display text-2xl text-[var(--color-gold-light)]">O que cada visitante navegou</h3>
+                      <p className="mt-1 text-sm text-[var(--color-gold-light)] opacity-70">Escolha um período para ver as páginas acessadas por cada sessão anônima.</p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {(["today", "last7", "last15", "last30"] as TrafficPeriodKey[]).map((periodKey) => {
+                          const period = trafficAnalytics.periods[periodKey];
+                          const selected = selectedTrafficPeriod === periodKey;
+                          return <button key={periodKey} type="button" onClick={() => setSelectedTrafficPeriod(periodKey)} className={`rounded-lg border px-3 py-2 text-xs font-bold uppercase tracking-widest transition-colors ${selected ? "border-[var(--color-gold)] bg-[var(--color-wine)] text-[var(--color-gold)]" : "border-[var(--color-wine-light)] text-[var(--color-gold-light)] opacity-70 hover:opacity-100"}`}>{period.label}</button>;
+                        })}
+                      </div>
+                    </section>
                     <section className="rounded-2xl border border-[var(--color-wine-light)] bg-[#1a0f12] p-5">
                       <p className="eyebrow">Pilares editoriais</p>
-                      <h3 className="mt-2 font-display text-2xl text-[var(--color-gold-light)]">Onde a comunidade está lendo</h3>
-                      <div className="mt-4 grid gap-3 sm:grid-cols-3">{(trafficAnalytics.periods.last30.pillars || []).map((pillar) => <div key={pillar.label} className="rounded-xl border border-[var(--color-wine-light)] p-4"><p className="text-xs uppercase tracking-widest opacity-60">{pillar.label}</p><p className="mt-2 font-display text-3xl text-[var(--color-gold)]">{pillar.visits.toLocaleString("pt-BR")}</p><p className="text-xs opacity-60">visitas nos últimos 30 dias</p></div>)}</div>
+                      <h3 className="mt-2 font-display text-2xl text-[var(--color-gold-light)]">Onde a comunidade está lendo em {selectedTraffic?.label.toLowerCase()}</h3>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-3">{(selectedTraffic?.pillars || []).map((pillar) => <div key={pillar.label} className="rounded-xl border border-[var(--color-wine-light)] p-4"><p className="text-xs uppercase tracking-widest opacity-60">{pillar.label}</p><p className="mt-2 font-display text-3xl text-[var(--color-gold)]">{pillar.visits.toLocaleString("pt-BR")}</p><p className="text-xs opacity-60">visitas em {selectedTraffic?.label.toLowerCase()}</p></div>)}</div>
                     </section>
 
                     <div className="rounded-xl border border-[var(--color-wine-light)] bg-[#1a0f12] p-4">
-                      <p className="mb-3 text-xs uppercase tracking-widest text-[var(--color-gold-light)] opacity-60">Origem nos últimos 30 dias</p>
+                      <p className="mb-3 text-xs uppercase tracking-widest text-[var(--color-gold-light)] opacity-60">Origem em {selectedTraffic?.label}</p>
                       {trafficSourceRows.map((source) => {
                         const maxVisits = Math.max(...trafficSourceRows.map((item) => item.visits), 1);
                         return (
@@ -2722,14 +2753,41 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="rounded-xl border border-[var(--color-wine-light)] bg-[#1a0f12] p-4">
-                      <p className="mb-3 text-xs uppercase tracking-widest text-[var(--color-gold-light)] opacity-60">Páginas mais visitadas em 30 dias</p>
-                      {trafficAnalytics.periods.last30.topPages.length ? trafficAnalytics.periods.last30.topPages.map((page) => (
+                      <p className="mb-3 text-xs uppercase tracking-widest text-[var(--color-gold-light)] opacity-60">Páginas mais visitadas em {selectedTraffic?.label}</p>
+                      {selectedTraffic?.topPages.length ? selectedTraffic.topPages.map((page) => (
                         <div key={page.path} className="flex justify-between gap-4 border-t border-[var(--color-wine-light)] py-2 text-sm text-[var(--color-gold-light)] first:border-t-0">
                           <span className="truncate">{page.path}</span>
                           <strong className="text-[var(--color-gold)]">{page.visits}</strong>
                         </div>
                       )) : <p className="text-sm text-[var(--color-gold-light)] opacity-60">Sem visitas registradas ainda.</p>}
                     </div>
+                    <section className="rounded-2xl border border-[var(--color-wine-light)] bg-[#1a0f12] p-5">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="eyebrow">Navegação por visitante</p>
+                          <h3 className="mt-2 font-display text-2xl text-[var(--color-gold-light)]">Páginas acessadas em {selectedTraffic?.label}</h3>
+                        </div>
+                        <p className="text-xs text-[var(--color-gold-light)] opacity-60">{selectedTraffic?.visitorJourneys.length || 0} visitante{selectedTraffic?.visitorJourneys.length === 1 ? "" : "s"} anônimo{selectedTraffic?.visitorJourneys.length === 1 ? "" : "s"}</p>
+                      </div>
+                      {selectedTraffic?.visitorJourneys.length ? (
+                        <div className="mt-4 space-y-3">
+                          {selectedTraffic.visitorJourneys.map((visitor) => {
+                            const sourceLabel = selectedTraffic.sources.find((source) => source.source === visitor.source)?.label || "Internet";
+                            return (
+                              <details key={`${visitor.id}-${visitor.lastVisitedAt}`} className="group rounded-xl border border-[var(--color-wine-light)] bg-[var(--color-wine-dark)]">
+                                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-[var(--color-gold-light)]">
+                                  <span><strong className="text-[var(--color-gold)]">Visitante {visitor.id}</strong><span className="ml-2 opacity-60">{visitor.visits} acesso{visitor.visits === 1 ? "" : "s"} · {sourceLabel}</span></span>
+                                  <time className="text-xs opacity-55">último: {formatTrafficDateTime(visitor.lastVisitedAt)}</time>
+                                </summary>
+                                <div className="space-y-2 border-t border-[var(--color-wine-light)] px-4 py-3">
+                                  {visitor.pages.map((page) => <div key={page.path} className="flex items-start justify-between gap-4 text-sm text-[var(--color-gold-light)]"><span className="break-all">{page.path}</span><span className="shrink-0 text-right text-xs opacity-60">{page.visits}x · {formatTrafficDateTime(page.lastVisitedAt)}</span></div>)}
+                                </div>
+                              </details>
+                            );
+                          })}
+                        </div>
+                      ) : <p className="mt-4 text-sm text-[var(--color-gold-light)] opacity-60">Sem acessos registrados neste período.</p>}
+                    </section>
                     <p className="text-xs leading-5 text-[var(--color-gold-light)] opacity-55">Direto inclui quem digitou o endereço, abriu favorito ou veio sem origem identificável. Internet agrupa Google, outros sites e navegadores externos.</p>
                   </>
                 ) : (

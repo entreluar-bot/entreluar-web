@@ -83,6 +83,40 @@ function countByPillar(rows: VisitRow[]) {
   return definitions.map(([label, matches]) => ({ label, visits: rows.filter((row) => matches(row.path || "/")).length }));
 }
 
+function buildVisitorJourneys(rows: VisitRow[]) {
+  const grouped = new Map<string, VisitRow[]>();
+  rows.forEach((visit, index) => {
+    // Sessão é anônima e só serve para agrupar a navegação de uma mesma pessoa.
+    const key = visit.session_id || `sem-sessao-${visit.created_at}-${index}`;
+    grouped.set(key, [...(grouped.get(key) || []), visit]);
+  });
+
+  return [...grouped.entries()]
+    .map(([sessionId, sessionVisits]) => {
+      const ordered = [...sessionVisits].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      const pages = new Map<string, { path: string; visits: number; lastVisitedAt: string }>();
+      ordered.forEach((visit) => {
+        const path = visit.path || "/";
+        const existing = pages.get(path);
+        pages.set(path, {
+          path,
+          visits: (existing?.visits || 0) + 1,
+          lastVisitedAt: existing?.lastVisitedAt || visit.created_at,
+        });
+      });
+
+      return {
+        // Não retornamos o identificador completo: ele é apenas uma etiqueta anônima no painel.
+        id: sessionId.startsWith("sem-sessao-") ? "sem identificação" : `••••${sessionId.slice(-6)}`,
+        source: classifySource(ordered[0]),
+        lastVisitedAt: ordered[0].created_at,
+        visits: ordered.length,
+        pages: [...pages.values()],
+      };
+    })
+    .sort((a, b) => new Date(b.lastVisitedAt).getTime() - new Date(a.lastVisitedAt).getTime());
+}
+
 function summarize(visits: VisitRow[], conversions: ConversionRow[], since?: Date) {
   const filteredVisits = since ? visits.filter((visit) => new Date(visit.created_at) >= since) : visits;
   const filteredConversions = since ? conversions.filter((conversion) => new Date(conversion.created_at) >= since) : conversions;
@@ -107,6 +141,7 @@ function summarize(visits: VisitRow[], conversions: ConversionRow[], since?: Dat
     sources,
     topPages: countByPath(filteredVisits),
     pillars: countByPillar(filteredVisits),
+    visitorJourneys: buildVisitorJourneys(filteredVisits),
   };
 }
 
@@ -125,6 +160,8 @@ export async function GET(req: Request) {
     const today = startOfSaoPauloToday();
     const last7 = new Date(today);
     last7.setUTCDate(last7.getUTCDate() - 6);
+    const last15 = new Date(today);
+    last15.setUTCDate(last15.getUTCDate() - 14);
     const last30 = new Date(today);
     last30.setUTCDate(last30.getUTCDate() - 29);
 
@@ -133,6 +170,7 @@ export async function GET(req: Request) {
       periods: {
         today: { label: "Hoje", ...summarize(publicVisits, conversions, today) },
         last7: { label: "7 dias", ...summarize(publicVisits, conversions, last7) },
+        last15: { label: "15 dias", ...summarize(publicVisits, conversions, last15) },
         last30: { label: "30 dias", ...summarize(publicVisits, conversions, last30) },
         all: { label: "Geral", ...summarize(publicVisits, conversions) },
       },
