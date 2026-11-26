@@ -14,6 +14,7 @@ function formatCardSpec(card: PersonaCard): string {
     `- Emojis/risada: ${card.emojiHabit}`,
     `- Como trata a autora: ${card.authorAddress}`,
     `- Ponto do texto que chamou a atenção dela: "${card.focusSnippet}"`,
+    "- A origem e a rotina são bastidores para dar personalidade; não cite cidade, profissão ou família automaticamente.",
   ].join("\n");
 }
 
@@ -33,6 +34,7 @@ export function buildSocialProofPrompt(params: {
   ].join(" | ");
 
   const forbiddenOpenings = memory.recentOpenings.slice(0, 25).join(" | ");
+  const saturatedDetails = memory.saturatedPersonalDetails.join(" | ");
 
   return `Você está simulando a caixa de comentários de uma comunidade real de mulheres maduras brasileiras no blog Entreluar.
 Postagem: "${title || "Sem título"}" (Categoria: ${category || "Geral"})
@@ -51,8 +53,10 @@ REGRAS INEGOCIÁVEIS DE REALISMO:
 2. NUNCA comece dois comentários do mesmo jeito. Também é PROIBIDO começar com qualquer uma destas aberturas já usadas:
    [${forbiddenOpenings || "nenhuma"}]
 3. Não repita a mesma estrutura gramatical entre os comentários. Respeite rigorosamente o tamanho e o nível de escrita de cada ficha (inclusive erros naturais de digitação, falta de acento ou CAPS LOCK quando pedido).
-4. Não invente nomes para a autora além de Lu ou Luana, e só cite o nome dela quando a ficha pedir.
-5. Devolva apenas o JSON com o array "comments", mantendo o mesmo "index" numérico de cada ficha e o texto em "body".`;
+4. Cidade, profissão, plantão, cuidados familiares e outros dados biográficos NÃO são enfeite. Só mencione um deles quando for indispensável para aquela história; a maioria dos comentários não deve citar localidade nem ocupação. Nunca invente esses detalhes fora da ficha.
+5. Estes detalhes já ficaram saturados em comentários anteriores: [${saturatedDetails || "nenhum"}]. Não os mencione nem crie variações deles, a menos que o próprio post trate exatamente desse assunto.
+6. Não invente nomes para a autora além de Lu ou Luana, e só cite o nome dela quando a ficha pedir.
+7. Devolva apenas o JSON com o array "comments", mantendo o mesmo "index" numérico de cada ficha e o texto em "body".`;
 }
 
 export function buildRetrySocialProofPrompt(params: {
@@ -83,6 +87,6 @@ Eles foram reprovados na checagem de autenticidade. Siga cada ficha e corrija o 
 
 ${specs.join("\n\n")}
 
-Proibido usar clichês (${CLICHE_BLOCKLIST.slice(0, 20).join(", ")}) ou começar parecido com: [${avoidOpenings}].
+Proibido usar clichês (${CLICHE_BLOCKLIST.slice(0, 20).join(", ")}) ou começar parecido com: [${avoidOpenings}]. Não acrescente cidade, profissão, plantão ou cuidado familiar só para dar cor ao comentário.
 Devolva apenas o JSON com "comments" contendo { "index", "body" }.`;
 }

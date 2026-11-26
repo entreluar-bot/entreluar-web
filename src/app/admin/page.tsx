@@ -4,7 +4,9 @@ import { createClient } from "@/utils/supabase/client";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { TAG_TYPE_LABELS, slugify, type Tag, type TagType } from "@/lib/tags";
 import { EMPTY_RESUMO_RAPIDO, resumoRapidoFields, resumoRapidoHasContent, resumoRapidoToRow, rowToResumoRapido, type ResumoRapido } from "@/lib/summary";
-import { shiftSocialProofDatesOnPostEdit } from "@/lib/social-proof/timing";
+import { scheduleCommentDates, shiftSocialProofDatesOnPostEdit } from "@/lib/social-proof/timing";
+import { generateReaderIdentity } from "@/lib/social-proof/names";
+import type { AgeBracket } from "@/lib/social-proof/personas";
 import { buildPublicationEmailDraft, type PublicationEmailDraft } from "@/lib/publication-email-draft";
 import InstallAppButton from "../ui/InstallAppButton";
 import VoiceInputButton from "./VoiceInputButton";
@@ -99,6 +101,8 @@ type SiteComment = {
   created_at: string;
   approved_at?: string | null;
   moderated_at?: string | null;
+  origin?: "reader" | "social_proof";
+  scheduled_at?: string | null;
   author_reply?: string | null;
   author_reply_at?: string | null;
   journal?: { title?: string | null; category?: string | null } | { title?: string | null; category?: string | null }[] | null;
@@ -271,6 +275,10 @@ export default function AdminDashboard() {
   const [generatedReview, setGeneratedReview] = useState("");
   const [generatedBlogTitle, setGeneratedBlogTitle] = useState("");
   const [generatedBlogPost, setGeneratedBlogPost] = useState("");
+  const [generatedSocialComments, setGeneratedSocialComments] = useState<Array<{ body: string; ageBracket: AgeBracket }>>([]);
+  const [unsavedSocialRows, setUnsavedSocialRows] = useState<Array<{ id: string; journal_id: string; body: string; reader_name: string | null; hide_reader_name: boolean; email: string; origin: string; status: string; scheduled_at: string }>>([]);
+  const [automaticSocialComments, setAutomaticSocialComments] = useState(false);
+  const [socialSettingReady, setSocialSettingReady] = useState(false);
   const [accessoryDetailsUsed, setAccessoryDetailsUsed] = useState<string[]>([]);
   const [accessoryHumorApplied, setAccessoryHumorApplied] = useState(false);
 
@@ -339,6 +347,7 @@ export default function AdminDashboard() {
 
   const [memories, setMemories] = useState<LuanaMemory[]>([]);
   const [comments, setComments] = useState<SiteComment[]>([]);
+  const [selectedCommentIds, setSelectedCommentIds] = useState<string[]>([]);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [memoryContent, setMemoryContent] = useState("");
   const [memoryTags, setMemoryTags] = useState("");
@@ -361,6 +370,10 @@ export default function AdminDashboard() {
       if (!profile) { await supabase.auth.signOut(); return window.location.assign("/admin/login"); }
       if (profile.force_password_change) return window.location.assign("/admin/alterar-senha");
       setUser(data.user);
+      const { data: setting, error: settingError } = await supabase.from("editorial_settings").select("enabled").eq("key", "automatic_social_comments").single();
+      if (!settingError && setting) setAutomaticSocialComments(setting.enabled);
+      else setMessage("Não consegui carregar a configuração de prova social. Confira se a atualização do banco foi aplicada.");
+      setSocialSettingReady(!settingError && Boolean(setting));
     });
   }, []);
 
@@ -935,7 +948,7 @@ export default function AdminDashboard() {
         method: "POST",
         body: JSON.stringify({ journalId, category, title, content }),
       });
-      setMessage(`Sucesso! Foram gerados ${data.comments} comentários, ${data.likes} curtidas, ${data.dislikes} não curtidas e ${data.votes} votos na enquete para essa postagem. 🎉`);
+      setMessage(`Foram geradas ${data.comments} sugestões pendentes. Revise e aprove na aba Comentários. ✨`);
     } catch (err: any) {
       setMessage(`Ops, erro ao gerar prova social: ${err.message}`);
     } finally {
@@ -988,6 +1001,7 @@ export default function AdminDashboard() {
     if (!link) return setMessage("O link da loja é obrigatório!");
 
     setLoading(true);
+    setGeneratedSocialComments([]);
     setAccessoryDetailsUsed([]);
     setAccessoryHumorApplied(false);
     setMessage("Iniciando mágica (pode demorar uns 15 segundos)...");
@@ -1017,7 +1031,7 @@ export default function AdminDashboard() {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ title, link, impressions, imageUrl: tempAiImageUrl, isAccessory, experienceStatus: productExperience, testDuration: productTestDuration, requestId: crypto.randomUUID() })
+        body: JSON.stringify({ title, link, impressions, imageUrl: tempAiImageUrl, isAccessory, experienceStatus: productExperience, testDuration: productTestDuration, requestId: crypto.randomUUID(), generateSocialComments: automaticSocialComments && !isAccessory })
       });
 
       const textRes = await res.text();
@@ -1037,6 +1051,7 @@ export default function AdminDashboard() {
       setGeneratedReview(data.productReview);
       setGeneratedBlogTitle(data.blogTitle);
       setGeneratedBlogPost(data.blogPost);
+      setGeneratedSocialComments(Array.isArray(data.socialComments) ? data.socialComments : []);
       setPublicationDrafts({
         journal: data.blogPost ? buildPublicationEmailDraft(data.blogTitle || title || "Nova resenha", data.blogPost, "estudei") : null,
         product: data.productReview ? buildPublicationEmailDraft(data.productName || title || "Novo achado", data.productReview, "vitrine") : null,
@@ -1053,7 +1068,7 @@ export default function AdminDashboard() {
       setBlogCategory("Estudei para te explicar");
       const seconds = data.performance?.durationMs ? ` em ${(data.performance.durationMs / 1000).toFixed(1)}s` : "";
       const cacheNote = data.performance?.cached ? " usando o cache econômico" : "";
-      setMessage(`Textos gerados${seconds}${cacheNote}! Revise e publique.`);
+      setMessage(`Textos gerados${seconds}${cacheNote}! Revise e publique.${automaticSocialComments && !isAccessory ? ` ${data.socialComments?.length || 0} sugestões de comentários válidas${(data.socialComments?.length || 0) < 7 ? " (menos de 7)" : ""}.` : ""}`);
     } catch (error: any) {
       setMessage("Erro: " + error.message);
     }
@@ -1088,6 +1103,7 @@ export default function AdminDashboard() {
     if (!title && !impressions) return setMessage("Digite um tema ou impressões para gerar o artigo!");
     setBlogCategory("Papo de Mulher Madura");
     setLoading(true);
+    setGeneratedSocialComments([]);
     setMessage(papoMode === "pesquisada" ? "Pesquisando e escrevendo sua crônica..." : "Escrevendo sua crônica...");
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -1107,7 +1123,7 @@ export default function AdminDashboard() {
       const res = await fetch("/api/generate-post", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ title, impressions, category: "Papo de Mulher Madura", editorialTopic, papoMode, imageUrl: tempAiImageUrl })
+        body: JSON.stringify({ title, impressions, category: "Papo de Mulher Madura", editorialTopic, papoMode, imageUrl: tempAiImageUrl, generateSocialComments: automaticSocialComments })
       });
       
       const textRes = await res.text();
@@ -1122,6 +1138,7 @@ export default function AdminDashboard() {
 
       setGeneratedBlogTitle(data.title || title || "Crônica da Luana");
       setGeneratedBlogPost(data.text);
+      setGeneratedSocialComments(Array.isArray(data.socialComments) ? data.socialComments : []);
       setPublicationDrafts({ journal: buildPublicationEmailDraft(data.title || title || "Nova conversa", data.text || "", "cronica"), product: null });
       setGeneratedResumoRapido(data.resumoRapido || EMPTY_RESUMO_RAPIDO);
 
@@ -1151,7 +1168,7 @@ export default function AdminDashboard() {
         }
       }
 
-      setMessage("Crônica gerada com sucesso! Revise e publique.");
+      setMessage(`Crônica gerada com sucesso! Revise e publique.${automaticSocialComments ? ` ${data.socialComments?.length || 0} sugestões de comentários válidas${(data.socialComments?.length || 0) < 7 ? " (menos de 7)" : ""}.` : ""}`);
     } catch (error: any) {
       setMessage("Erro: " + error.message);
     }
@@ -1293,6 +1310,7 @@ export default function AdminDashboard() {
 
   const handlePublish = async () => {
     if (!generatedReview && !generatedBlogPost) return;
+    if (unsavedSocialRows.length) return setMessage("Guarde primeiro as sugestões pendentes na aba Comentários.");
     
     setLoading(true);
     setMessage("Fazendo upload da foto...");
@@ -1326,6 +1344,7 @@ export default function AdminDashboard() {
 
       let journalId: string | null = null;
       let productId: string | null = null;
+      let socialSaveWarning = "";
       if (generatedBlogPost && !isAccessory) {
         const journalRow = {
           title: generatedBlogTitle,
@@ -1342,14 +1361,30 @@ export default function AdminDashboard() {
           ...insertPayload
         };
         const readerQuestion = generatedReaderQuestion.trim();
-        let { data: journalData, error: blogError } = await supabase.from("journal").insert([readerQuestion ? { ...journalRow, reader_question: readerQuestion } : journalRow]).select("id").single();
+        let { data: journalData, error: blogError } = await supabase.from("journal").insert([readerQuestion ? { ...journalRow, reader_question: readerQuestion } : journalRow]).select("id,created_at").single();
         // Se a coluna da pergunta ainda não existe no banco, publica sem ela.
         if (blogError && readerQuestion && /reader_question/.test(blogError.message)) {
-          ({ data: journalData, error: blogError } = await supabase.from("journal").insert([journalRow]).select("id").single());
+          ({ data: journalData, error: blogError } = await supabase.from("journal").insert([journalRow]).select("id,created_at").single());
         }
 
         if (blogError) throw blogError;
         journalId = journalData?.id;
+
+        if (journalId && generatedSocialComments.length) {
+          const savedJournalId = journalId;
+          const names = new Set<string>();
+          const dates = scheduleCommentDates(journalData?.created_at || new Date().toISOString(), generatedSocialComments.length);
+          const rows = generatedSocialComments.map((comment, index) => {
+            const identity = generateReaderIdentity(comment.ageBracket, names);
+            return {
+              id: crypto.randomUUID(), journal_id: savedJournalId, body: comment.body, reader_name: identity.readerName,
+              hide_reader_name: identity.hideReaderName, email: `${crypto.randomUUID()}@example.invalid`,
+              origin: "social_proof", status: "pending", scheduled_at: dates[index],
+            };
+          });
+          const { error: socialError } = await supabase.from("journal_comments").upsert(rows, { onConflict: "id", ignoreDuplicates: true });
+          if (socialError) { setUnsavedSocialRows(rows); socialSaveWarning = ` O artigo foi salvo, mas não consegui guardar os comentários: ${socialError.message}. Você pode tentar novamente na aba Comentários.`; }
+        }
 
         if (journalId) {
           await clearOtherHighlights(supabase, "journal", journalId, [isFeatured && "is_featured", isMostViewed && "is_most_viewed", isNew && "is_new"].filter(Boolean) as string[], blogCategory);
@@ -1432,11 +1467,12 @@ export default function AdminDashboard() {
         } catch (emailError) { emailOutcomes.push(`Vitrine publicada, mas o email precisa ser retomado em Marketing (${emailError instanceof Error ? emailError.message : "falhou"})`); }
       }
 
-      setMessage(`Sucesso! Tudo publicado no ar.${emailOutcomes.length ? ` ${emailOutcomes.join(" · ")}.` : ""}`);
+      setMessage(`Sucesso! Tudo publicado no ar.${generatedSocialComments.length && !socialSaveWarning ? ` ${generatedSocialComments.length} sugestões ficaram pendentes para revisão.` : ""}${socialSaveWarning}${emailOutcomes.length ? ` ${emailOutcomes.join(" · ")}.` : ""}`);
       setTitle(""); setLink(""); setImpressions("");
       setImageFile(null); setDisplayImageFile(null); setPrice("");
       setGeneratedReview(""); setGeneratedProductName("");
       setGeneratedBlogTitle(""); setGeneratedBlogPost("");
+      setGeneratedSocialComments([]);
       setBlogPapoFilter("Confissões da maturidade");
       setPostDate(""); setGeneratedResumoRapido(EMPTY_RESUMO_RAPIDO);
       setGeneratedResumoRapidoArtigo(EMPTY_RESUMO_RAPIDO);
@@ -1624,8 +1660,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.44</p>
-                <p>Atualizado em 24/11/2026 às 23:14</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.46</p>
+                <p>Atualizado em 26/11/2026 às 07:53</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />
@@ -2030,7 +2066,7 @@ export default function AdminDashboard() {
 
 
                     <div className="flex gap-4 mt-6">
-                       <button onClick={() => { setGeneratedReview(""); setGeneratedProductName(""); setGeneratedBlogTitle(""); setGeneratedBlogPost(""); setAccessoryDetailsUsed([]); setAccessoryHumorApplied(false); setGeneratedResumoRapido(EMPTY_RESUMO_RAPIDO); setGeneratedResumoRapidoArtigo(EMPTY_RESUMO_RAPIDO); setGeneratedTagIds([]); setGeneratedPollQuestion(""); setGeneratedPollOptions([]); setGeneratedReaderQuestion(""); }} className="flex-1 border border-[var(--color-wine-light)] text-[var(--color-gold-light)] py-4 rounded font-bold uppercase hover:bg-[var(--color-wine-dark)] transition-colors">
+                       <button onClick={() => { setGeneratedReview(""); setGeneratedProductName(""); setGeneratedBlogTitle(""); setGeneratedBlogPost(""); setGeneratedSocialComments([]); setAccessoryDetailsUsed([]); setAccessoryHumorApplied(false); setGeneratedResumoRapido(EMPTY_RESUMO_RAPIDO); setGeneratedResumoRapidoArtigo(EMPTY_RESUMO_RAPIDO); setGeneratedTagIds([]); setGeneratedPollQuestion(""); setGeneratedPollOptions([]); setGeneratedReaderQuestion(""); }} className="flex-1 border border-[var(--color-wine-light)] text-[var(--color-gold-light)] py-4 rounded font-bold uppercase hover:bg-[var(--color-wine-dark)] transition-colors">
                         Refazer Tudo
                       </button>
                       <button onClick={handlePublish} disabled={loading} className="flex-2 w-full bg-gradient-to-r from-[var(--color-gold)] to-[#b5952f] text-[var(--color-wine-dark)] py-4 rounded font-bold uppercase tracking-widest hover:scale-105 transition-transform">
@@ -2221,7 +2257,7 @@ export default function AdminDashboard() {
 
 
                     <div className="flex gap-4 mt-6">
-                       <button onClick={() => { setGeneratedBlogTitle(""); setGeneratedBlogPost(""); }} className="flex-1 border border-[var(--color-wine-light)] text-[var(--color-gold-light)] py-4 rounded font-bold uppercase hover:bg-[var(--color-wine-dark)] transition-colors">
+                       <button onClick={() => { setGeneratedBlogTitle(""); setGeneratedBlogPost(""); setGeneratedSocialComments([]); }} className="flex-1 border border-[var(--color-wine-light)] text-[var(--color-gold-light)] py-4 rounded font-bold uppercase hover:bg-[var(--color-wine-dark)] transition-colors">
                         Descartar
                       </button>
                       <button onClick={handlePublish} disabled={loading} className="flex-2 w-full bg-gradient-to-r from-[var(--color-gold)] to-[#b5952f] text-[var(--color-wine-dark)] py-4 rounded font-bold uppercase tracking-widest hover:scale-105 transition-transform">
@@ -2619,6 +2655,29 @@ export default function AdminDashboard() {
             {activeTab === "comments" && (() => {
               const pending = comments.filter((comment) => comment.status === "pending");
               const moderated = comments.filter((comment) => comment.status !== "pending");
+              const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+              const dayOf = (comment: SiteComment) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(comment.scheduled_at || comment.created_at));
+              const due = pending.filter((comment) => dayOf(comment) <= today);
+              const futureCounts = pending.filter((comment) => dayOf(comment) > today).reduce<Record<string, number>>((counts, comment) => { const day = dayOf(comment); counts[day] = (counts[day] || 0) + 1; return counts; }, {});
+              const approveSelected = async () => {
+                const ids = selectedCommentIds.filter((id) => pending.some((comment) => comment.id === id));
+                if (!ids.length) return;
+                setLoading(true);
+                let succeeded = 0;
+                const failed: string[] = [];
+                for (const id of ids) {
+                  try {
+                    await adminRequest("/api/comments/admin", { method: "PATCH", body: JSON.stringify({ id, status: "approved" }) });
+                    succeeded++;
+                  } catch {
+                    failed.push(id);
+                  }
+                }
+                setSelectedCommentIds(failed);
+                await fetchComments();
+                setMessage(`${succeeded} comentário(s) aprovado(s).${failed.length ? ` ${failed.length} não puderam ser aprovados; tente novamente.` : ""}`);
+                setLoading(false);
+              };
               const renderComment = (comment: SiteComment) => {
                 const journal = Array.isArray(comment.journal) ? comment.journal[0] : comment.journal;
                 const product = Array.isArray(comment.product) ? comment.product[0] : comment.product;
@@ -2628,12 +2687,14 @@ export default function AdminDashboard() {
                   <article key={comment.id} className={`rounded-2xl border p-5 ${comment.status === "pending" ? "border-[var(--color-gold)] bg-[#3a1820]" : "border-[var(--color-wine-light)] bg-[var(--color-wine-dark)]"}`}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
+                        {comment.status === "pending" && <label className="mb-3 flex items-center gap-2 text-xs text-[var(--color-gold-light)]"><input type="checkbox" checked={selectedCommentIds.includes(comment.id)} onChange={(event) => setSelectedCommentIds((ids) => event.target.checked ? [...ids, comment.id] : ids.filter((id) => id !== comment.id))} /> Selecionar para aprovação</label>}
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-xs font-bold uppercase tracking-widest text-[var(--color-gold)]">{comment.status === "pending" ? "Pendente" : comment.status === "approved" ? "Aprovado" : "Rejeitado"}</p>
                           <span className="rounded-full border border-[var(--color-wine-light)] px-2 py-0.5 text-[10px] uppercase tracking-widest text-[var(--color-gold-light)] opacity-70">{originLabel}</span>
+                          {comment.origin === "social_proof" && <span className="rounded-full border border-[var(--color-gold)] px-2 py-0.5 text-[10px] uppercase text-[var(--color-gold)]">Gerado por IA</span>}
                         </div>
                         <h3 className="mt-2 font-serif text-xl text-[var(--color-gold-light)]">{journal?.title || product?.title || "Papo de Mulher"}</h3>
-                        <p className="mt-1 text-xs text-[var(--color-gold-light)] opacity-55">{comment.email} • {new Date(comment.created_at).toLocaleString("pt-BR")}</p>
+                        <p className="mt-1 text-xs text-[var(--color-gold-light)] opacity-55">{comment.origin === "social_proof" ? "Prova social" : comment.email} • {comment.scheduled_at ? "Previsto para " : "Recebido em "}{new Date(comment.scheduled_at || comment.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
                         <p className="mt-1 text-xs text-[var(--color-gold-light)] opacity-70">Nome: {comment.reader_name || "não informado"} • No site: {publicSignature}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -2660,6 +2721,9 @@ export default function AdminDashboard() {
                     <p className="eyebrow">O papo continuou por aqui</p>
                     <h2 className="font-display mt-2 text-3xl text-[var(--color-gold)]">Comentários</h2>
                     <p className="mt-2 text-sm leading-6 text-[var(--color-gold-light)] opacity-70">As leitoras enviam nome, email e impressão. O email fica só para você; no site aparece apenas o primeiro nome, ou Anônimo quando elas pedem privacidade.</p>
+                    <label className="mt-4 flex items-center gap-2 text-sm text-[var(--color-gold-light)]"><input type="checkbox" checked={automaticSocialComments} disabled={!socialSettingReady} onChange={async (event) => { const enabled = event.target.checked; const { error } = await supabase.from("editorial_settings").upsert({ key: "automatic_social_comments", enabled }); if (error) setMessage(`Não consegui salvar a configuração: ${error.message}`); else { setAutomaticSocialComments(enabled); setMessage(enabled ? "Geração automática de prova social ativada." : "Geração automática de prova social desativada."); } }} /> Gerar sugestões de prova social junto com novos artigos</label>
+                    <p className="mt-2 text-xs text-[var(--color-gold-light)] opacity-60">As sugestões ficam pendentes até você aprovar. Desativar vale para novas gerações.</p>
+                    {unsavedSocialRows.length > 0 && <div className="mt-4 text-sm text-amber-200">{unsavedSocialRows.length} sugestões do artigo salvo ainda não foram guardadas. Não feche esta página antes de tentar novamente. <button type="button" className="underline" onClick={async () => { const { error } = await supabase.from("journal_comments").upsert(unsavedSocialRows, { onConflict: "id", ignoreDuplicates: true }); if (error) setMessage(`Não consegui guardar as sugestões: ${error.message}`); else { setUnsavedSocialRows([]); setMessage("Sugestões guardadas para aprovação."); await fetchComments(); } }}>Tentar guardar novamente</button></div>}
                   </div>
 
                   {comments.length === 0 ? (
@@ -2667,6 +2731,14 @@ export default function AdminDashboard() {
                   ) : (
                     <>
                       <section>
+                        {pending.length > 0 && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-wine-light)] p-4 text-sm text-[var(--color-gold-light)]">
+                          <span>{due.length} pendente(s) de hoje ou anteriores · {pending.length - due.length} futuro(s)</span>
+                          {Object.entries(futureCounts).sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => <span key={day}>{day.split("-").reverse().join("/")}: {count}</span>)}
+                          <button type="button" className="rounded border border-[var(--color-gold)] px-3 py-2" onClick={() => setSelectedCommentIds(due.map((comment) => comment.id))}>Selecionar hoje e anteriores</button>
+                          <button type="button" className="rounded border border-[var(--color-wine-light)] px-3 py-2" onClick={() => setSelectedCommentIds(pending.map((comment) => comment.id))}>Selecionar todos os pendentes</button>
+                          <button type="button" className="rounded border border-[var(--color-wine-light)] px-3 py-2" onClick={() => setSelectedCommentIds([])}>Limpar seleção</button>
+                          <button type="button" className="rounded bg-[var(--color-gold)] px-3 py-2 font-bold text-[var(--color-wine-dark)] disabled:opacity-50" disabled={loading || !selectedCommentIds.length} onClick={approveSelected}>Aprovar selecionados ({selectedCommentIds.length})</button>
+                        </div>}
                         <div className="mb-3 flex items-center justify-between">
                           <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--color-gold)]">Precisa da sua ação</h3>
                           <span className={`rounded-full px-3 py-1 text-xs font-bold ${pending.length > 0 ? "bg-[var(--color-gold)] text-[var(--color-wine-dark)]" : "bg-[var(--color-wine-light)] text-[var(--color-gold-light)] opacity-60"}`}>{pending.length}</span>

@@ -4,6 +4,18 @@ import type { CommentIntent } from "./personas";
 const MIN_OFFSET_MS = 35 * 60 * 1000; // 35 min após a postagem
 const MAX_WINDOW_MS = 21 * 24 * 60 * 60 * 1000; // janela máxima de 21 dias após o post
 
+/** Distribui as sugestões por dias distintos na quinzena após a publicação. */
+export function scheduleCommentDates(postCreatedAt: string, count: number, rng: () => number = Math.random): string[] {
+  const postTime = new Date(postCreatedAt).getTime();
+  if (!Number.isFinite(postTime)) throw new Error("Data de publicação inválida para os comentários.");
+  const days = Array.from({ length: 14 }, (_, index) => index + 1);
+  for (let index = days.length - 1; index > 0; index--) {
+    const swap = Math.floor(rng() * (index + 1));
+    [days[index], days[swap]] = [days[swap], days[index]];
+  }
+  return Array.from({ length: count }, (_, index) => new Date(postTime + days[index % days.length] * 86400_000).toISOString());
+}
+
 export function isFuturePostDate(postCreatedAt: string | Date, now: Date = new Date()): boolean {
   const postTime = new Date(postCreatedAt).getTime();
   if (Number.isNaN(postTime)) return false;
@@ -93,8 +105,9 @@ export async function shiftSocialProofDatesOnPostEdit(
 
   const { data: rows, error } = await supabase
     .from("journal_comments")
-    .select("id,created_at,approved_at,status")
-    .eq("journal_id", journalId);
+    .select("id,created_at,approved_at,status,scheduled_at")
+    .eq("journal_id", journalId)
+    .eq("origin", "social_proof");
 
   if (error || !rows || rows.length === 0) return 0;
 
@@ -102,6 +115,12 @@ export async function shiftSocialProofDatesOnPostEdit(
   let updatedCount = 0;
 
   for (const row of rows) {
+    if (row.scheduled_at) {
+      if (new Date(row.scheduled_at).getTime() >= newPostMs) continue;
+      const { error: updateError } = await supabase.from("journal_comments").update({ scheduled_at: new Date(newPostMs + 86400_000).toISOString() }).eq("id", row.id);
+      if (!updateError) updatedCount++;
+      continue;
+    }
     const createdMs = new Date(row.created_at).getTime();
     const approvedMs = row.approved_at ? new Date(row.approved_at).getTime() : null;
     const isSocialProofPattern =

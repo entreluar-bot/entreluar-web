@@ -12,6 +12,7 @@ import { accessorySchema, productSchema } from "@/lib/ai/schemas";
 import { combineUsage, generateAi, normalizeCacheSubject, type AiUsage } from "@/lib/ai/runtime";
 import { EMPTY_RESUMO_RAPIDO, type ResumoRapido } from "@/lib/summary";
 import { excludeLifeTopic, filterValidTagSlugs, formatTagsForPrompt, type Tag } from "@/lib/tags";
+import { prepareArticleComments, collectArticleComments, socialCommentsSchema } from "@/lib/social-proof/article";
 
 export const maxDuration = 60;
 
@@ -26,6 +27,7 @@ type ProductGeneration = {
   researchSummary: string; openingStyle: string; structureStyle: string; notablePhrases: string[];
   inputDetailsUsed?: string[]; humorApplied?: boolean; resumoRapido: ResumoRapido;
   resumoRapidoArtigo: ResumoRapido; suggestedTagSlugs: string[]; suggestedPoll: PollSuggestion;
+  socialComments?: unknown;
 };
 type ResearchResult = { summary: string; evidenceLevel: ProductGeneration["evidenceLevel"] };
 
@@ -80,8 +82,8 @@ export async function POST(req: Request) {
     const imageStartedAt = Date.now();
     const image = (!title || isAccessory) ? await fetchImagePart(imageUrl) : null;
     timings.image = Date.now() - imageStartedAt;
-    const promptVersion = isAccessory ? "accessory-v2" : "review-v4";
-    const requestHash = createHash("sha256").update(JSON.stringify({ promptVersion, title, link, impressions, isAccessory, experienceStatus, testDuration, image: image?.hash || "" })).digest("hex");
+    const promptVersion = isAccessory ? "accessory-v2" : "review-v5";
+    const requestHash = createHash("sha256").update(JSON.stringify({ promptVersion, title, link, impressions, isAccessory, experienceStatus, testDuration, generateSocialComments: body.generateSocialComments === true, image: image?.hash || "" })).digest("hex");
     const cacheStartedAt = Date.now();
     const { data: responseCache } = await supabase.from("ai_response_cache").select("response").eq("user_id", user.id).eq("request_hash", requestHash).gt("expires_at", new Date().toISOString()).maybeSingle();
     timings.responseCache = Date.now() - cacheStartedAt;
@@ -176,6 +178,8 @@ Retorne resumo factual de até 3.500 caracteres com ativos confirmados, funçõe
 
     const [context, { data: tagRows }] = await Promise.all([contextPromise, tagsPromise]);
     const tags = excludeLifeTopic((tagRows || []) as Tag[]);
+    const socialContext = await prepareArticleComments(supabase, body.generateSocialComments === true, productName);
+    const writingSchema = socialContext ? { ...productSchema, properties: { ...productSchema.properties, socialComments: socialCommentsSchema }, required: [...productSchema.required, "socialComments"] } : productSchema;
     const writingPrompt = `${LUANA_VOICE}\n${TRUTH_RULES}\n${SIMPLE_LANGUAGE_RULES}\n${SCIENCE_RULES}\n${PRODUCT_REVIEW_STYLE_RULES}\n${QUICK_SUMMARY_RULES}\n${QUICK_SUMMARY_RULES_ARTIGO}\n${TAG_SUGGESTION_RULES}\n${POLL_SUGGESTION_RULES}\n${context.memoryPrompt}\n${context.antiRepetitionPrompt}
 
 DIREÇÃO CRIATIVA EDITORIAL: ${getProductCreativeDirection()}.\n${originalityRules}
@@ -192,17 +196,17 @@ blogTitle deve ser um título criativo e único destacando o poder ou benefício
 blogPost deve usar HTML com parágrafos curtos e títulos <h3> criativos, variados e específicos deste produto. NÃO use os títulos fixos antigos "A Promessa da Indústria", "Afinal, o que tem na fórmula?", "O que a ciência diz sobre esses ativos?", "E a nossa pele madura, ganha o quê com isso?", "Manual de Sobrevivência" nem "É hype ou é milagre?". Mesmo com títulos variados, cubra obrigatoriamente estes blocos: promessa da marca, fórmula/ativos, ciência em português simples, ganho para pele madura, modo de uso prático e veredito honesto.
 Diferencie promessa, evidência e experiência; não liste fontes ou URLs. No bloco de uso prático, entregue orientação próxima: textura, quantidade, movimentos de aplicação, frequência diária ou intervalada, uso de manhã/noite, cuidado com sol, ordem na rotina e combinações com outros ativos quando a pesquisa sustentar. Se algo não estiver confirmado, assuma a incerteza sem inventar. Não inclua disclaimer genérico sobre procedimentos estéticos, dermatologista ou tratamentos. Finalize com: <br><br><a href="${link || "#"}" target="_blank" class="luxe-button">Quer o seu? Clica aqui ↗</a>
 researchSummary deve reutilizar o resumo fornecido. evidenceLevel deve ser ${research.evidenceLevel}.
-resumoRapido deve resumir o productReview que você acabou de escrever, pra ficha do produto na Vitrine. resumoRapidoArtigo deve resumir o blogPost, pra ficha do artigo (são resumos diferentes, um do produto e outro do ativo/tema). suggestedTagSlugs e suggestedPoll seguem as regras acima.`;
+resumoRapido deve resumir o productReview que você acabou de escrever, pra ficha do produto na Vitrine. resumoRapidoArtigo deve resumir o blogPost, pra ficha do artigo (são resumos diferentes, um do produto e outro do ativo/tema). suggestedTagSlugs e suggestedPoll seguem as regras acima.\n${socialContext?.prompt || ""}`;
 
     let retryCount = 0;
     const writingStartedAt = Date.now();
     let generated: ProductGeneration;
     try {
-      const result = await generateAi(ai, "product", { contents: writingPrompt, config: { responseMimeType: "application/json", responseJsonSchema: productSchema, temperature: 0.75 } });
+      const result = await generateAi(ai, "product", { contents: writingPrompt, config: { responseMimeType: "application/json", responseJsonSchema: writingSchema, temperature: 0.75 } });
       usages.push(result.usage); generated = parseJson<ProductGeneration>(result.response.text);
     } catch {
       retryCount = 1;
-      const result = await generateAi(ai, "product", { contents: `${writingPrompt}\nA resposta anterior falhou na formatação. Gere o objeto completo, conciso e válido, sem nova pesquisa.`, config: { responseMimeType: "application/json", responseJsonSchema: productSchema, temperature: 0.35 } });
+      const result = await generateAi(ai, "product", { contents: `${writingPrompt}\nA resposta anterior falhou na formatação. Gere o objeto completo, conciso e válido, sem nova pesquisa.`, config: { responseMimeType: "application/json", responseJsonSchema: writingSchema, temperature: 0.35 } });
       usages.push(result.usage); generated = parseJson<ProductGeneration>(result.response.text);
     }
     const reviewQuality = validateReviewCopy(`${generated.productReview}\n${generated.blogPost}`, {
@@ -216,7 +220,7 @@ resumoRapido deve resumir o productReview que você acabou de escrever, pra fich
       retryCount += 1;
       const result = await generateAi(ai, "product", {
         contents: `${writingPrompt}\nCORRIJA A RESPOSTA ANTERIOR: ${reviewQuality.errors.join(" ")} Remova disclaimer genérico, clichês e títulos fixos antigos. Traga ao menos um dado concreto do produto, ativo ou pesquisa. Mantenha benefícios, linguagem positiva, humor leve e um bloco prático de uso com título novo. Gere o objeto completo e válido, sem nova pesquisa.`,
-        config: { responseMimeType: "application/json", responseJsonSchema: productSchema, temperature: 0.35 },
+        config: { responseMimeType: "application/json", responseJsonSchema: writingSchema, temperature: 0.35 },
       });
       usages.push(result.usage);
       generated = parseJson<ProductGeneration>(result.response.text);
@@ -242,6 +246,7 @@ resumoRapido deve resumir o productReview que você acabou de escrever, pra fich
       ? { question: generated.suggestedPoll.question.trim(), options: generated.suggestedPoll.options.map((o) => o.trim()).filter(Boolean) }
       : EMPTY_POLL_SUGGESTION;
     generated.researchSummary = research.summary.slice(0, 3500);
+    generated.socialComments = collectArticleComments(generated.socialComments, socialContext);
     if (!generated.productReview.includes('href="/resenhas"')) generated.productReview += `<br><br><span class="inline-cta-gold">Quer entender melhor os ativos por trás desse resultado?</span><div class="inline-cta-center"><a href="/resenhas" class="ghost-button">Estudei para te explicar</a></div>`;
 
     await finalizeGeneration({ supabase, userId: user.id, requestHash, requestId, generated, context, contentType, title: productName, usages, timings, cacheHit: Boolean(cachedResearch), retryCount, searchQueries });

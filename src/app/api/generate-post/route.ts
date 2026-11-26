@@ -9,6 +9,7 @@ import { postSchema } from "@/lib/ai/schemas";
 import { combineUsage, generateAi } from "@/lib/ai/runtime";
 import { researchHealthTopic } from "@/lib/ai/health-research";
 import { EMPTY_RESUMO_RAPIDO, type ResumoRapido } from "@/lib/summary";
+import { prepareArticleComments, collectArticleComments, socialCommentsSchema } from "@/lib/social-proof/article";
 
 export const maxDuration = 60; 
 
@@ -34,6 +35,8 @@ export async function POST(req: Request) {
     } 
     
     const { title, impressions, category, imageUrl, editorialTopic, sourceReferences = [], researchBrief = "", papoMode = "pessoal" } = body;
+    const socialContext = await prepareArticleComments(supabase, body.generateSocialComments === true, title || "Artigo");
+    const responseSchema = socialContext ? { ...postSchema, properties: { ...postSchema.properties, socialComments: socialCommentsSchema }, required: [...postSchema.required, "socialComments"] } : postSchema;
     let imagePart = null; 
     if (imageUrl && imageUrl.startsWith("http")) { 
       const imgRes = await fetch(imageUrl); 
@@ -92,11 +95,11 @@ Escreva como uma amiga esperta e bem-humorada conversando no sofá: frases simpl
 ${isEstudei ? "resumoRapido deve resumir o artigo (text) que você acabou de escrever — é a ficha rápida de \"Estudei para te explicar\"." : "Este é um artigo de Papo de Mulher (crônica/relato, não ficha de produto/ativo): devolva todos os campos de resumoRapido como string vazia \"\"."}`;
     const contents = []; 
     if (imagePart) contents.push(imagePart); 
-    contents.push(prompt); 
+    contents.push(`${prompt}\n${socialContext?.prompt || ""}`);
     
     let { response, usage } = await generateAi(ai, "blog", {
       contents,
-      config: { responseMimeType: "application/json", responseJsonSchema: postSchema, temperature: 0.85 },
+      config: { responseMimeType: "application/json", responseJsonSchema: responseSchema, temperature: 0.85 },
     }); 
 
     let generated = parseJson<{ title: string; text: string; imagePrompt: string; openingStyle: string; structureStyle: string; closingStyle: string; notablePhrases: string[]; resumoRapido: ResumoRapido; suggestedTagSlugs: string[]; readerQuestion?: string; suggestedPoll: { question: string; options: string[] }; sources: Array<{ title: string; url: string; sourceType: string }>; socialPackage: { instagramPrompt: string; reelHook: string; reelScript: string; caption: string; stories: string[]; cta: string } }>(response.text);
@@ -111,7 +114,7 @@ ${isEstudei ? "resumoRapido deve resumir o artigo (text) que você acabou de esc
     if (!reviewQuality.valid) {
       const retry = await generateAi(ai, "blog", {
         contents: [...contents, `CORRIJA A RESPOSTA ANTERIOR: ${reviewQuality.errors.join(" ")} ${isEstudei ? "Remova disclaimer genérico, clichês e títulos fixos antigos. Traga ao menos um dado concreto do tema, ativo, nota ou pesquisa. Mantenha linguagem simples, positiva, próxima, com humor leve e conselhos práticos de uso." : "A crônica precisa soar como o alter ego da Luana conversando de perto: traga um ponto de vista específico, ritmo humano e uma verdade concreta; remova tom de conselho genérico, palestra ou frase pronta."} Gere o objeto completo e válido.`],
-        config: { responseMimeType: "application/json", responseJsonSchema: postSchema, temperature: 0.45 },
+        config: { responseMimeType: "application/json", responseJsonSchema: responseSchema, temperature: 0.45 },
       });
       response = retry.response;
       finalUsage = combineUsage([...(researchUsage ? [researchUsage] : []), usage, retry.usage]);
@@ -131,7 +134,7 @@ ${isEstudei ? "resumoRapido deve resumir o artigo (text) que você acabou de esc
     generated.resumoRapido ||= EMPTY_RESUMO_RAPIDO;
     await recordGeneration(supabase, user.id, { contentType: "blog", topic: `${title || ""} ${category || ""}`, title: generated.title, openingStyle: generated.openingStyle, structureStyle: generated.structureStyle, closingStyle: generated.closingStyle, notablePhrases: generated.notablePhrases, memoryIds: context.memoryIds, sourceCount: approvedSources.length, usage: finalUsage });
     await suggestMemoryFromNotes(supabase, user.id, impressions, topicTags(title, impressions, category));
-    return NextResponse.json(generated);
+    return NextResponse.json({ ...generated, socialComments: collectArticleComments((generated as typeof generated & { socialComments?: unknown }).socialComments, socialContext) });
   } catch (error: unknown) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erro ao gerar postagem" }, { status: 500 });
   } 

@@ -9,7 +9,7 @@ import { loadSocialProofMemory } from "@/lib/social-proof/memory";
 import { buildRetrySocialProofPrompt, buildSocialProofPrompt } from "@/lib/social-proof/prompt";
 import { validateCommentBatch } from "@/lib/social-proof/validate";
 import { generateReaderIdentity } from "@/lib/social-proof/names";
-import { generateReactionCounts, generateSafeCommentDate, isFuturePostDate } from "@/lib/social-proof/timing";
+import { scheduleCommentDates } from "@/lib/social-proof/timing";
 
 export const maxDuration = 60;
 
@@ -61,15 +61,6 @@ export async function POST(req: Request) {
     }
 
     const journalCreatedAt = journalRow.created_at || new Date().toISOString();
-    const now = new Date();
-
-    // Trava de data: impede gerar prova social para post agendado no futuro
-    if (isFuturePostDate(journalCreatedAt, now)) {
-      return NextResponse.json(
-        { error: "Esse post está com data futura. Publique ou ajuste a data antes de gerar a prova social 🌙" },
-        { status: 400 },
-      );
-    }
 
     const effectiveTitle = title || journalRow.title || "Sem título";
     const effectiveCategory = category || journalRow.category || "Geral";
@@ -152,6 +143,7 @@ export async function POST(req: Request) {
           existingPostBodies: [...memory.existingPostBodies, ...Array.from(approved.values())],
           recentOpenings: memory.recentOpenings,
           repeatedTrigrams: memory.repeatedTrigrams,
+          saturatedPersonalDetails: memory.saturatedPersonalDetails,
         });
         for (const [idx, text] of retryValidation.approved.entries()) {
           approved.set(idx, text);
@@ -163,21 +155,21 @@ export async function POST(req: Request) {
 
     // 6. Monta registros finais com nomes, e-mails e datas seguras gerados em código
     const usedNames = new Set(memory.usedNames);
+    const scheduledDates = scheduleCommentDates(journalCreatedAt, cards.length);
     const preparedComments = cards
       .filter((card) => approved.has(card.index))
       .map((card) => {
         const identity = generateReaderIdentity(card.ageBracket, usedNames);
-        const commentDate = generateSafeCommentDate(journalCreatedAt, card.intent, now);
+        const commentDate = scheduledDates[card.index - 1];
         return {
           journal_id: journalId,
-          email: identity.email,
+          email: `${crypto.randomUUID()}@example.invalid`,
           reader_name: identity.readerName,
           hide_reader_name: identity.hideReaderName,
           body: approved.get(card.index)!,
-          status: "approved" as const,
+          status: "pending" as const,
           origin: "social_proof" as const,
-          created_at: commentDate,
-          approved_at: commentDate,
+          scheduled_at: commentDate,
           _persona: {
             ageBracket: card.ageBracket,
             fluency: card.fluency,
@@ -203,68 +195,12 @@ export async function POST(req: Request) {
     let generatedCommentsCount = 0;
     if (preparedComments.length > 0) {
       const dbRowsWithOrigin = preparedComments.map(({ _persona: _, ...row }) => row);
-      let { error } = await supabase.from("journal_comments").insert(dbRowsWithOrigin);
-      // Fallback caso a migration da coluna origin ainda não tenha rodado no banco
-      if (error && /origin/i.test(error.message)) {
-        const dbRowsLegacy = dbRowsWithOrigin.map(({ origin: _, ...rest }) => rest);
-        ({ error } = await supabase.from("journal_comments").insert(dbRowsLegacy));
-      }
+      const { error } = await supabase.from("journal_comments").insert(dbRowsWithOrigin);
       if (error) {
         console.error("Error inserting comments:", error);
         throw new Error("Erro DB Comentários: " + error.message);
       }
       generatedCommentsCount = preparedComments.length;
-    }
-
-    // 7. Reações com proporção variável e datas sempre posteriores ao post
-    let generatedLikesCount = 0;
-    let generatedDislikesCount = 0;
-    if (generatedCommentsCount > 0) {
-      const { likes, dislikes } = generateReactionCounts(generatedCommentsCount);
-      const reactionRows = [
-        ...Array.from({ length: likes }, () => "like" as const),
-        ...Array.from({ length: dislikes }, () => "dislike" as const),
-      ].map((reaction) => {
-        const date = generateSafeCommentDate(journalCreatedAt, undefined, now);
-        return {
-          journal_id: journalId,
-          voter_id: crypto.randomUUID(),
-          reaction,
-          created_at: date,
-          updated_at: date,
-        };
-      });
-      const { error: reactionError } = await supabase.from("journal_reactions").insert(reactionRows);
-      if (reactionError) {
-        console.error("Error inserting reactions:", reactionError);
-        throw new Error("Erro DB Reações: " + reactionError.message);
-      }
-      generatedLikesCount = likes;
-      generatedDislikesCount = dislikes;
-    }
-
-    // 8. Votos na enquete (se existir)
-    let generatedVotesCount = 0;
-    const { data: poll } = await supabase.from("polls").select("id").eq("journal_id", journalId).maybeSingle();
-    if (poll) {
-      const { data: options } = await supabase.from("poll_options").select("id").eq("poll_id", poll.id);
-      if (options && options.length > 0) {
-        const numVotes = Math.floor(Math.random() * (15 - 8 + 1)) + 8;
-        const votes = Array.from({ length: numVotes }, () => {
-          const randomOption = options[Math.floor(Math.random() * options.length)];
-          return {
-            poll_id: poll.id,
-            option_id: randomOption.id,
-            voter_id: crypto.randomUUID(),
-          };
-        });
-        const { error: voteError } = await supabase.from("poll_votes").insert(votes);
-        if (voteError) {
-          console.error("Error inserting votes:", voteError);
-          throw new Error("Erro DB Votos: " + voteError.message);
-        }
-        generatedVotesCount = votes.length;
-      }
     }
 
     await recordGeneration(supabase, user.id, {
@@ -276,9 +212,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       comments: generatedCommentsCount,
-      votes: generatedVotesCount,
-      likes: generatedLikesCount,
-      dislikes: generatedDislikesCount,
+      votes: 0,
+      likes: 0,
+      dislikes: 0,
     });
   } catch (error: unknown) {
     console.error("Erro na prova social:", error);

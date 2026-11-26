@@ -36,7 +36,10 @@ export type AgeBracket = "38-44" | "45-52" | "53-60" | "61-70" | "70+";
 export interface PersonaCard {
   index: number;
   ageBracket: AgeBracket;
+  /** Identificadores estáveis ajudam a manter o lote variado sem expor esse dado no comentário. */
+  regionId: string;
   region: string;
+  lifeContextId: string;
   lifeContext: string;
   fluency: FluencyLevel;
   fluencyInstruction: string;
@@ -58,31 +61,72 @@ const AGE_WEIGHTS: Array<{ value: AgeBracket; weight: number }> = [
   { value: "70+", weight: 7 },
 ];
 
-const REGIONS = [
-  "interior de Minas Gerais (fala mansa, acolhedora)",
-  "capital de São Paulo (prática, corrida, objetiva)",
-  "interior de São Paulo",
-  "Nordeste (Recife/Salvador/Fortaleza — calorosa, expressiva)",
-  "Sul (Porto Alegre/Curitiba — direta, observadora)",
-  "Rio de Janeiro (espontânea, despachada)",
-  "Centro-Oeste (Goiânia/Brasília)",
-  "Norte (Belém/Manaus — menciona calor e umidade)",
-  "brasileira morando fora do país há anos",
+interface PersonaDetail {
+  id: string;
+  description: string;
+}
+
+// Origem é um detalhe de bastidor, não uma deixa para o modelo repetir cidade em todo comentário.
+const REGIONS: PersonaDetail[] = [
+  { id: "bh", description: "Belo Horizonte (atenta, sem pressa)" },
+  { id: "juiz-de-fora", description: "Juiz de Fora (acolhedora e observadora)" },
+  { id: "uberlandia", description: "Uberlândia (prática e direta)" },
+  { id: "campinas", description: "Campinas (rotina corrida, fala simples)" },
+  { id: "santos", description: "Santos (leve, bem-humorada)" },
+  { id: "sao-jose-dos-campos", description: "São José dos Campos (objetiva e curiosa)" },
+  { id: "rio", description: "Rio de Janeiro (espontânea, despachada)" },
+  { id: "niteroi", description: "Niterói (atenta aos detalhes)" },
+  { id: "vitoria", description: "Vitória (calma e franca)" },
+  { id: "recife", description: "Recife (calorosa e expressiva)" },
+  { id: "salvador", description: "Salvador (bem-humorada e firme)" },
+  { id: "fortaleza", description: "Fortaleza (direta, conversa fácil)" },
+  { id: "joao-pessoa", description: "João Pessoa (tranquila e carinhosa)" },
+  { id: "natal", description: "Natal (leve e prática)" },
+  { id: "sao-luis", description: "São Luís (observadora, fala própria)" },
+  { id: "belem", description: "Belém (acolhedora e curiosa)" },
+  { id: "manaus", description: "Manaus (franca e bem-humorada)" },
+  { id: "porto-alegre", description: "Porto Alegre (direta e crítica)" },
+  { id: "curitiba", description: "Curitiba (discreta e objetiva)" },
+  { id: "florianopolis", description: "Florianópolis (leve, gosta de rotina simples)" },
+  { id: "campo-grande", description: "Campo Grande (conversa mansa, pé no chão)" },
+  { id: "cuiaba", description: "Cuiabá (prática, sem frescura)" },
+  { id: "brasilia", description: "Brasília (organizada e analítica)" },
+  { id: "goiania", description: "Goiânia (falante e acolhedora)" },
+  { id: "interior-parana", description: "interior do Paraná (reservada, atenta)" },
+  { id: "brasileira-fora", description: "brasileira morando fora do país há anos (nostálgica, mas sem idealizar)" },
 ];
 
-const LIFE_CONTEXTS = [
-  "professora aposentada que lê tudo com atenção",
-  "enfermeira de plantão noturno, sempre cansada e prática",
-  "dona de casa que cuida da mãe idosa e tem pouco tempo pra si",
-  "comerciante autônoma que conta cada centavo antes de comprar qualquer coisa",
-  "avó coruja que mistura qualquer assunto com os netos",
-  "recém-separada redescobrindo a própria vaidade depois dos 50",
-  "mulher prática que odeia rotina complicada de 10 passos",
-  "servidora pública metódica que pesquisa tudo antes de usar",
-  "cabeleireira/manicure que ouve histórias de clientes o dia inteiro",
-  "mulher ativa de academia que não aceita discurso derrotista sobre idade",
-  "leitora reservada que quase nunca comenta na internet",
-  "mãe de filhos adultos que agora mora sozinha com um cachorro",
+const LIFE_CONTEXTS: PersonaDetail[] = [
+  { id: "teacher-retired", description: "professora aposentada que lê tudo com atenção" },
+  { id: "small-business", description: "dona de uma lojinha que conta cada centavo antes de comprar" },
+  { id: "grandmother", description: "avó coruja que mistura qualquer assunto com os netos" },
+  { id: "separated", description: "recém-separada redescobrindo a própria vaidade depois dos 50" },
+  { id: "minimal-routine", description: "mulher prática que odeia rotina complicada de dez passos" },
+  { id: "public-worker", description: "servidora pública metódica que pesquisa tudo antes de usar" },
+  { id: "beauty-professional", description: "manicure que ouve histórias de clientes o dia inteiro" },
+  { id: "active", description: "mulher que faz caminhada e não aceita discurso derrotista sobre idade" },
+  { id: "reserved-reader", description: "leitora reservada que quase nunca comenta na internet" },
+  { id: "empty-nester", description: "mãe de filhos adultos que agora mora com um cachorro" },
+  { id: "cook", description: "cozinheira de mão cheia que testa receita até dar certo" },
+  { id: "artisan", description: "artesã que vende peças e gosta de aprender coisas novas" },
+  { id: "driver", description: "motorista que passa o dia no trânsito e aproveita o áudio dos textos" },
+  { id: "office", description: "mulher de escritório que vive entre reunião, café e lista de tarefas" },
+  { id: "sales", description: "vendedora que conversa com gente diferente o dia inteiro" },
+  { id: "librarian", description: "leitora de clube do livro que adora uma boa troca de ideias" },
+  { id: "gardener", description: "apaixonada por plantas, varanda e mexer na terra" },
+  { id: "traveler", description: "mulher que começou a viajar sozinha depois dos cinquenta" },
+  { id: "music", description: "fã de música antiga que tem uma playlist para cada humor" },
+  { id: "volunteer", description: "voluntária de bairro que conhece todo mundo da vizinhança" },
+  { id: "student", description: "voltou a estudar depois de adulta e se orgulha disso" },
+  { id: "entrepreneur", description: "empreendedora que trabalha de casa e protege o próprio horário" },
+  { id: "rural", description: "mulher do interior acostumada a começar o dia cedo" },
+  { id: "apartment", description: "moradora de apartamento que encontra paz nas pequenas rotinas" },
+  { id: "dancer", description: "frequenta aula de dança e ri quando erra o passo" },
+  { id: "biker", description: "pedala aos fins de semana para espairecer a cabeça" },
+  { id: "cinephile", description: "cinéfila que compara a vida com cenas de novela e filme" },
+  { id: "budget", description: "organiza as contas da casa numa caderneta, sem romantizar aperto" },
+  { id: "coffee", description: "tem o café da manhã como pequeno ritual de autocuidado" },
+  { id: "sisterhood", description: "vive trocando áudio com irmãs e amigas de longa data" },
 ];
 
 const FLUENCY_OPTIONS: Array<{ value: FluencyLevel; weight: number; instruction: string }> = [
@@ -252,6 +296,15 @@ function pickRandom<T>(items: T[], rng: () => number = Math.random): T {
   return items[Math.floor(rng() * items.length)];
 }
 
+function drawWithoutReplacement<T>(items: T[], count: number, rng: () => number): T[] {
+  const pool = [...items];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return Array.from({ length: count }, (_, index) => pool[index % pool.length]);
+}
+
 export function extractFocusSnippets(sourceText: string): string[] {
   const sentences = (sourceText || "")
     .split(/(?<=[.!?])\s+|\n+/)
@@ -278,6 +331,8 @@ export function chooseCommentCount(existingCommentCount: number, rng: () => numb
 export function drawPersonaBatch(count: number, sourceText: string, rng: () => number = Math.random): PersonaCard[] {
   const snippets = extractFocusSnippets(sourceText);
   const availableOpenings = [...OPENING_STYLES];
+  const selectedRegions = drawWithoutReplacement(REGIONS, count, rng);
+  const selectedLifeContexts = drawWithoutReplacement(LIFE_CONTEXTS, count, rng);
   const cards: PersonaCard[] = [];
 
   let emojiOnlyCount = 0;
@@ -288,8 +343,8 @@ export function drawPersonaBatch(count: number, sourceText: string, rng: () => n
 
   for (let i = 0; i < count; i++) {
     const ageBracket = pickWeighted(AGE_WEIGHTS, rng).value;
-    const region = pickRandom(REGIONS, rng);
-    const lifeContext = pickRandom(LIFE_CONTEXTS, rng);
+    const region = selectedRegions[i];
+    const lifeContext = selectedLifeContexts[i];
 
     // Sorteia tamanho respeitando limites do lote
     let lengthChoice = pickWeighted(LENGTH_OPTIONS, rng);
@@ -335,8 +390,10 @@ export function drawPersonaBatch(count: number, sourceText: string, rng: () => n
     cards.push({
       index: i + 1,
       ageBracket,
-      region,
-      lifeContext,
+      regionId: region.id,
+      region: region.description,
+      lifeContextId: lifeContext.id,
+      lifeContext: lifeContext.description,
       fluency: fluencyChoice.value,
       fluencyInstruction: fluencyChoice.instruction,
       intent: intentChoice.value,

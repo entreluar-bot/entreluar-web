@@ -119,6 +119,7 @@ export function validateCommentBatch(
     existingPostBodies: string[];
     recentOpenings: string[];
     repeatedTrigrams: string[];
+    saturatedPersonalDetails?: string[];
   },
 ): {
   approved: Map<number, string>;
@@ -135,7 +136,7 @@ export function validateCommentBatch(
     const finalBody = card.fluency === "caps_lock" ? rawBody.toUpperCase() : rawBody;
 
     const reasons = validateSingleComment(finalBody, card, {
-      extraForbiddenPhrases: memory.repeatedTrigrams,
+      extraForbiddenPhrases: [...memory.repeatedTrigrams, ...(memory.saturatedPersonalDetails || [])],
       forbiddenOpenings,
       acceptedBodies,
     });

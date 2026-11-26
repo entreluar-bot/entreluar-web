@@ -7,7 +7,8 @@ import { getAiPolicy } from "../src/lib/ai/runtime";
 import { findBlockedCliches } from "../src/lib/social-proof/blocklist";
 import { drawPersonaBatch } from "../src/lib/social-proof/personas";
 import { validateCommentBatch } from "../src/lib/social-proof/validate";
-import { clampCommentDisplayDate, generateSafeCommentDate, isFuturePostDate } from "../src/lib/social-proof/timing";
+import { clampCommentDisplayDate, generateSafeCommentDate, isFuturePostDate, scheduleCommentDates } from "../src/lib/social-proof/timing";
+import { collectArticleComments } from "../src/lib/social-proof/article";
 import { buildSocialProofPrompt } from "../src/lib/social-proof/prompt";
 import { buildMemoryFromTexts } from "../src/lib/social-proof/memory";
 import { buildPublicationEmailDraft } from "../src/lib/publication-email-draft";
@@ -215,6 +216,9 @@ test("prova social: blocklist detecta clichês como 'eu toda' e 'mto real' e pro
   // Todas as aberturas do lote devem ser distintas
   const uniqueOpenings = new Set(cards.map((c) => c.opening.id));
   expect(uniqueOpenings.size).toBe(5);
+  // Cidade e contexto de vida também não podem se repetir dentro de uma geração.
+  expect(new Set(cards.map((c) => c.regionId)).size).toBe(5);
+  expect(new Set(cards.map((c) => c.lifeContextId)).size).toBe(5);
 
   const memory = buildMemoryFromTexts([{ body: "Acordei às três da manhã suando frio", reader_name: "Vera" }], []);
   const prompt = buildSocialProofPrompt({
@@ -226,6 +230,54 @@ test("prova social: blocklist detecta clichês como 'eu toda' e 'mto real' e pro
   });
   expect(prompt).toContain("COMENTÁRIO #1");
   expect(prompt).toContain("PROIBIDO usar");
+  expect(prompt).toContain("não cite cidade, profissão ou família automaticamente");
+});
+
+test("prova social: memória marca detalhes pessoais que já saturaram", () => {
+  const memory = buildMemoryFromTexts(
+    [],
+    [
+      { body: "Aqui em Goiânia eu vivia falando do plantão." },
+      { body: "Depois do plantão em Goiânia só quero banho e cama." },
+      { body: "Cuido da minha mãe idosa e às vezes esqueço de mim." },
+      { body: "Quem cuida de pessoa idosa entende o tamanho do dia." },
+    ],
+  );
+
+  expect(memory.saturatedPersonalDetails).toEqual(expect.arrayContaining(["Goiânia", "plantão", "rotina de cuidar de pessoa idosa"]));
+});
+
+test("sugestões do artigo são distribuídas em dias diferentes após a publicação", () => {
+  const published = "2026-12-01T15:00:00.000Z";
+  const dates = scheduleCommentDates(published, 12, () => 0.5);
+  expect(new Set(dates).size).toBe(12);
+  for (const date of dates) {
+    const days = (Date.parse(date) - Date.parse(published)) / 86400_000;
+    expect(days).toBeGreaterThanOrEqual(1);
+    expect(days).toBeLessThanOrEqual(14);
+  }
+});
+
+test("sugestões do artigo descartam comentários repetidos e vazios", () => {
+  const cards = drawPersonaBatch(3, "Um artigo sobre a rotina de autocuidado.");
+  for (const card of cards) { card.lengthTier = "curto_1_frase"; card.fluency = "informal_correta"; card.intent = "elogio_simples"; }
+  const memory = buildMemoryFromTexts([], []);
+  const result = collectArticleComments([{ index: 1, body: "Gostei da ideia de simplificar a rotina." }, { index: 2, body: "Gostei da ideia de simplificar a rotina." }, { index: 3, body: "" }], { cards, memory, prompt: "" });
+  expect(result).toHaveLength(1);
+});
+
+test("prova social: validador barra a repetição de detalhe pessoal saturado", () => {
+  const [card] = drawPersonaBatch(1, "Uma rotina de autocuidado cabe em poucos minutos.");
+  card.lengthTier = "curto_1_frase";
+
+  const { approved, rejected } = validateCommentBatch(
+    [{ index: 1, body: "Aqui em Goiânia eu também aprendi a fazer tudo correndo." }],
+    [card],
+    { existingPostBodies: [], recentOpenings: [], repeatedTrigrams: [], saturatedPersonalDetails: ["Goiânia"] },
+  );
+
+  expect(approved.size).toBe(0);
+  expect(rejected[0].reasons.join(" ")).toContain("Goiânia");
 });
 
 test("prova social: validador reprova clichês e aberturas repetidas e aprova comentários autênticos", () => {

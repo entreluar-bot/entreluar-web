@@ -8,7 +8,14 @@ export interface SocialProofMemory {
   usedNames: Set<string>;
   recentOpenings: string[];
   repeatedTrigrams: string[];
+  saturatedPersonalDetails: string[];
 }
+
+const PERSONAL_DETAIL_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
+  { label: "Goiânia", pattern: /\bgoiania\b/ },
+  { label: "plantão", pattern: /\bplantao\b/ },
+  { label: "rotina de cuidar de pessoa idosa", pattern: /\b(cuido|cuida|cuidando|cuidar)\b.{0,35}\b(idos[oa]s?|mae|pai)\b/ },
+];
 
 export function buildMemoryFromTexts(
   postComments: Array<{ body?: string | null; reader_name?: string | null }>,
@@ -18,6 +25,7 @@ export function buildMemoryFromTexts(
   const existingPostBodies: string[] = [];
   const openingSet = new Set<string>();
   const trigramCounts = new Map<string, number>();
+  const personalDetailCounts = new Map<string, number>();
 
   for (const row of postComments) {
     if (row.reader_name) {
@@ -38,6 +46,12 @@ export function buildMemoryFromTexts(
   ];
 
   for (const body of allBodies) {
+    const normalizedBody = normalizeForMatch(body);
+    for (const detail of PERSONAL_DETAIL_PATTERNS) {
+      if (detail.pattern.test(normalizedBody)) {
+        personalDetailCounts.set(detail.label, (personalDetailCounts.get(detail.label) || 0) + 1);
+      }
+    }
     const opening = extractOpeningSignature(body, 3);
     if (opening && opening.length >= 5) openingSet.add(opening);
 
@@ -59,12 +73,17 @@ export function buildMemoryFromTexts(
     .slice(0, 35)
     .map(([phrase]) => phrase);
 
+  const saturatedPersonalDetails = Array.from(personalDetailCounts.entries())
+    .filter(([, count]) => count >= 2)
+    .map(([label]) => label);
+
   return {
     existingPostCount: postComments.length,
     existingPostBodies,
     usedNames,
     recentOpenings: Array.from(openingSet).slice(0, 35),
     repeatedTrigrams,
+    saturatedPersonalDetails,
   };
 }
 
