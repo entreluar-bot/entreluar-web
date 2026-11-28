@@ -1660,8 +1660,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.46</p>
-                <p>Atualizado em 26/11/2026 às 07:53</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.47</p>
+                <p>Atualizado em 28/11/2026 às 10:32</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />
@@ -2653,8 +2653,23 @@ export default function AdminDashboard() {
             )}
 
             {activeTab === "comments" && (() => {
+              const getCommentType = (comment: SiteComment): "Papo de Mulher" | "Estudei" | "Vitrine" => {
+                const journal = Array.isArray(comment.journal) ? comment.journal[0] : comment.journal;
+                const product = Array.isArray(comment.product) ? comment.product[0] : comment.product;
+                return product ? "Vitrine" : journal?.category === "Estudei para te explicar" ? "Estudei" : "Papo de Mulher";
+              };
               const pending = comments.filter((comment) => comment.status === "pending");
               const moderated = comments.filter((comment) => comment.status !== "pending");
+              const pendingIds = pending.map((comment) => comment.id);
+              const selectedPendingIds = selectedCommentIds.filter((id) => pendingIds.includes(id));
+              const allPendingSelected = pending.length > 0 && selectedPendingIds.length === pending.length;
+              const commentTypes: Array<"Papo de Mulher" | "Estudei" | "Vitrine"> = ["Papo de Mulher", "Estudei", "Vitrine"];
+              const toggleTypeSelection = (type: "Papo de Mulher" | "Estudei" | "Vitrine") => {
+                const typeIds = pending.filter((comment) => getCommentType(comment) === type).map((comment) => comment.id);
+                if (!typeIds.length) return;
+                const allTypeSelected = typeIds.every((id) => selectedCommentIds.includes(id));
+                setSelectedCommentIds((ids) => allTypeSelected ? ids.filter((id) => !typeIds.includes(id)) : Array.from(new Set([...ids, ...typeIds])));
+              };
               const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
               const dayOf = (comment: SiteComment) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(comment.scheduled_at || comment.created_at));
               const due = pending.filter((comment) => dayOf(comment) <= today);
@@ -2681,13 +2696,24 @@ export default function AdminDashboard() {
               const renderComment = (comment: SiteComment) => {
                 const journal = Array.isArray(comment.journal) ? comment.journal[0] : comment.journal;
                 const product = Array.isArray(comment.product) ? comment.product[0] : comment.product;
-                const originLabel = product ? "Vitrine" : journal?.category === "Estudei para te explicar" ? "Estudei" : "Papo de Mulher";
+                const originLabel = getCommentType(comment);
                 const publicSignature = comment.hide_reader_name ? "Anônimo" : (comment.reader_name?.trim().split(/\s+/)[0] || "Anônimo");
+                const isSelected = selectedCommentIds.includes(comment.id);
                 return (
-                  <article key={comment.id} className={`rounded-2xl border p-5 ${comment.status === "pending" ? "border-[var(--color-gold)] bg-[#3a1820]" : "border-[var(--color-wine-light)] bg-[var(--color-wine-dark)]"}`}>
+                  <article key={comment.id} className={`rounded-2xl border p-5 transition-colors ${comment.status === "pending" ? (isSelected ? "border-[var(--color-gold)] bg-[#481e28]" : "border-[var(--color-gold)]/70 bg-[#3a1820]") : "border-[var(--color-wine-light)] bg-[var(--color-wine-dark)]"}`}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        {comment.status === "pending" && <label className="mb-3 flex items-center gap-2 text-xs text-[var(--color-gold-light)]"><input type="checkbox" checked={selectedCommentIds.includes(comment.id)} onChange={(event) => setSelectedCommentIds((ids) => event.target.checked ? [...ids, comment.id] : ids.filter((id) => id !== comment.id))} /> Selecionar para aprovação</label>}
+                        {comment.status === "pending" && (
+                          <label className="mb-3 inline-flex cursor-pointer items-center gap-2.5 rounded-lg border border-[var(--color-wine-light)] bg-black/20 px-3 py-1.5 text-xs font-bold text-[var(--color-gold-light)] hover:border-[var(--color-gold)]">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={(event) => setSelectedCommentIds((ids) => event.target.checked ? Array.from(new Set([...ids, comment.id])) : ids.filter((id) => id !== comment.id))}
+                              className="h-4 w-4 accent-[var(--color-gold)]"
+                            />
+                            <span>{isSelected ? "Selecionado (clique para desmarcar)" : "Selecionar para aprovação"}</span>
+                          </label>
+                        )}
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-xs font-bold uppercase tracking-widest text-[var(--color-gold)]">{comment.status === "pending" ? "Pendente" : comment.status === "approved" ? "Aprovado" : "Rejeitado"}</p>
                           <span className="rounded-full border border-[var(--color-wine-light)] px-2 py-0.5 text-[10px] uppercase tracking-widest text-[var(--color-gold-light)] opacity-70">{originLabel}</span>
@@ -2731,14 +2757,76 @@ export default function AdminDashboard() {
                   ) : (
                     <>
                       <section>
-                        {pending.length > 0 && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-wine-light)] p-4 text-sm text-[var(--color-gold-light)]">
-                          <span>{due.length} pendente(s) de hoje ou anteriores · {pending.length - due.length} futuro(s)</span>
-                          {Object.entries(futureCounts).sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => <span key={day}>{day.split("-").reverse().join("/")}: {count}</span>)}
-                          <button type="button" className="rounded border border-[var(--color-gold)] px-3 py-2" onClick={() => setSelectedCommentIds(due.map((comment) => comment.id))}>Selecionar hoje e anteriores</button>
-                          <button type="button" className="rounded border border-[var(--color-wine-light)] px-3 py-2" onClick={() => setSelectedCommentIds(pending.map((comment) => comment.id))}>Selecionar todos os pendentes</button>
-                          <button type="button" className="rounded border border-[var(--color-wine-light)] px-3 py-2" onClick={() => setSelectedCommentIds([])}>Limpar seleção</button>
-                          <button type="button" className="rounded bg-[var(--color-gold)] px-3 py-2 font-bold text-[var(--color-wine-dark)] disabled:opacity-50" disabled={loading || !selectedCommentIds.length} onClick={approveSelected}>Aprovar selecionados ({selectedCommentIds.length})</button>
-                        </div>}
+                        {pending.length > 0 && (
+                          <div className="mb-4 space-y-3 rounded-2xl border border-[var(--color-gold)]/60 bg-[#1a0f12] p-4 text-sm text-[var(--color-gold-light)]">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-wine-light)] pb-3 text-xs">
+                              <span className="font-bold uppercase tracking-widest text-[var(--color-gold)]">Aprovação em lote · {selectedPendingIds.length} de {pending.length} selecionado(s)</span>
+                              <div className="flex flex-wrap items-center gap-2 opacity-75">
+                                <span>{due.length} de hoje ou anteriores · {pending.length - due.length} futuro(s)</span>
+                                {Object.entries(futureCounts).sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => <span key={day} className="rounded border border-[var(--color-wine-light)] px-2 py-0.5">{day.split("-").reverse().join("/")}: {count}</span>)}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                className={`rounded-lg border px-3 py-2 text-xs font-bold uppercase tracking-wider transition ${allPendingSelected ? "border-[var(--color-gold)] bg-[var(--color-gold)]/15 text-[var(--color-gold)]" : "border-[var(--color-gold)] text-[var(--color-gold-light)] hover:bg-[var(--color-wine-light)]"}`}
+                                onClick={() => setSelectedCommentIds(allPendingSelected ? [] : pendingIds)}
+                              >
+                                {allPendingSelected ? "Desmarcar tudo" : `Selecionar tudo (${pending.length})`}
+                              </button>
+                              <button
+                                type="button"
+                                className="rounded-lg border border-[var(--color-wine-light)] px-3 py-2 text-xs font-bold uppercase tracking-wider text-[var(--color-gold-light)] hover:border-[var(--color-gold)]"
+                                onClick={() => setSelectedCommentIds(due.map((comment) => comment.id))}
+                              >
+                                Hoje e anteriores ({due.length})
+                              </button>
+                              {selectedPendingIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  className="rounded-lg border border-[var(--color-wine-light)] px-3 py-2 text-xs uppercase tracking-wider text-[var(--color-gold-light)] opacity-80 hover:opacity-100"
+                                  onClick={() => setSelectedCommentIds([])}
+                                >
+                                  Limpar seleção
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <span className="text-xs font-bold uppercase tracking-widest text-[var(--color-gold-light)] opacity-70">Por tipo de artigo:</span>
+                              {commentTypes.map((type) => {
+                                const typeComments = pending.filter((comment) => getCommentType(comment) === type);
+                                const count = typeComments.length;
+                                const selectedInType = typeComments.filter((comment) => selectedCommentIds.includes(comment.id)).length;
+                                const allInTypeSelected = count > 0 && selectedInType === count;
+                                return (
+                                  <button
+                                    key={type}
+                                    type="button"
+                                    disabled={count === 0}
+                                    onClick={() => toggleTypeSelection(type)}
+                                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-35 ${allInTypeSelected ? "border-[var(--color-gold)] bg-[var(--color-gold)]/20 text-[var(--color-gold)]" : "border-[var(--color-wine-light)] bg-[var(--color-wine-dark)] text-[var(--color-gold-light)] hover:border-[var(--color-gold)]"}`}
+                                  >
+                                    {allInTypeSelected ? `✓ ${type} (${count})` : `Selecionar ${type} (${count})`}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-wine-light)] pt-3">
+                              <p className="text-xs text-[var(--color-gold-light)] opacity-70">Dica: você pode desmarcar qualquer comentário individualmente na caixinha de cada card abaixo antes de aprovar.</p>
+                              <button
+                                type="button"
+                                className="rounded-lg bg-gradient-to-r from-[var(--color-gold)] to-[#b5952f] px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-[var(--color-wine-dark)] transition hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100"
+                                disabled={loading || !selectedPendingIds.length}
+                                onClick={approveSelected}
+                              >
+                                {loading ? "Aprovando..." : `Aprovar todos selecionados (${selectedPendingIds.length})`}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                         <div className="mb-3 flex items-center justify-between">
                           <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--color-gold)]">Precisa da sua ação</h3>
                           <span className={`rounded-full px-3 py-1 text-xs font-bold ${pending.length > 0 ? "bg-[var(--color-gold)] text-[var(--color-wine-dark)]" : "bg-[var(--color-wine-light)] text-[var(--color-gold-light)] opacity-60"}`}>{pending.length}</span>
