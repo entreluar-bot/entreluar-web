@@ -348,6 +348,8 @@ export default function AdminDashboard() {
   const [memories, setMemories] = useState<LuanaMemory[]>([]);
   const [comments, setComments] = useState<SiteComment[]>([]);
   const [selectedCommentIds, setSelectedCommentIds] = useState<string[]>([]);
+  const [commentFilterType, setCommentFilterType] = useState<"all" | "papo" | "estudei" | "vitrine">("all");
+  const [commentFilterTiming, setCommentFilterTiming] = useState<"all" | "due" | "future">("all");
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [memoryContent, setMemoryContent] = useState("");
   const [memoryTags, setMemoryTags] = useState("");
@@ -1660,8 +1662,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.47</p>
-                <p>Atualizado em 28/11/2026 às 10:32</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.48</p>
+                <p>Atualizado em 28/11/2026 às 11:02</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />
@@ -2653,34 +2655,86 @@ export default function AdminDashboard() {
             )}
 
             {activeTab === "comments" && (() => {
-              const getCommentType = (comment: SiteComment): "Papo de Mulher" | "Estudei" | "Vitrine" => {
+              type CommentKind = "papo" | "estudei" | "vitrine";
+              const getCommentKind = (comment: SiteComment): CommentKind => {
                 const journal = Array.isArray(comment.journal) ? comment.journal[0] : comment.journal;
                 const product = Array.isArray(comment.product) ? comment.product[0] : comment.product;
-                return product ? "Vitrine" : journal?.category === "Estudei para te explicar" ? "Estudei" : "Papo de Mulher";
+                return product ? "vitrine" : journal?.category === "Estudei para te explicar" ? "estudei" : "papo";
               };
+              const KIND_META: Record<CommentKind, { label: string; shortLabel: string; badgeClass: string; icon: string }> = {
+                papo: {
+                  label: "Crônicas (Papo de Mulher)",
+                  shortLabel: "Crônica · Papo de Mulher",
+                  badgeClass: "border-rose-300/40 bg-rose-950/60 text-rose-200",
+                  icon: "💬",
+                },
+                estudei: {
+                  label: "Estudei para te explicar",
+                  shortLabel: "Estudei para te explicar",
+                  badgeClass: "border-amber-300/45 bg-amber-950/60 text-amber-200",
+                  icon: "🔬",
+                },
+                vitrine: {
+                  label: "Vitrine (Meus Achados)",
+                  shortLabel: "Vitrine · Achados",
+                  badgeClass: "border-emerald-300/40 bg-emerald-950/60 text-emerald-200",
+                  icon: "✨",
+                },
+              };
+
               const pending = comments.filter((comment) => comment.status === "pending");
               const moderated = comments.filter((comment) => comment.status !== "pending");
-              const pendingIds = pending.map((comment) => comment.id);
-              const selectedPendingIds = selectedCommentIds.filter((id) => pendingIds.includes(id));
-              const allPendingSelected = pending.length > 0 && selectedPendingIds.length === pending.length;
-              const commentTypes: Array<"Papo de Mulher" | "Estudei" | "Vitrine"> = ["Papo de Mulher", "Estudei", "Vitrine"];
-              const toggleTypeSelection = (type: "Papo de Mulher" | "Estudei" | "Vitrine") => {
-                const typeIds = pending.filter((comment) => getCommentType(comment) === type).map((comment) => comment.id);
-                if (!typeIds.length) return;
-                const allTypeSelected = typeIds.every((id) => selectedCommentIds.includes(id));
-                setSelectedCommentIds((ids) => allTypeSelected ? ids.filter((id) => !typeIds.includes(id)) : Array.from(new Set([...ids, ...typeIds])));
-              };
               const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
               const dayOf = (comment: SiteComment) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(comment.scheduled_at || comment.created_at));
               const due = pending.filter((comment) => dayOf(comment) <= today);
-              const futureCounts = pending.filter((comment) => dayOf(comment) > today).reduce<Record<string, number>>((counts, comment) => { const day = dayOf(comment); counts[day] = (counts[day] || 0) + 1; return counts; }, {});
-              const approveSelected = async () => {
-                const ids = selectedCommentIds.filter((id) => pending.some((comment) => comment.id === id));
-                if (!ids.length) return;
+              const future = pending.filter((comment) => dayOf(comment) > today);
+
+              const pendingByKind: Record<CommentKind, SiteComment[]> = {
+                papo: pending.filter((comment) => getCommentKind(comment) === "papo"),
+                estudei: pending.filter((comment) => getCommentKind(comment) === "estudei"),
+                vitrine: pending.filter((comment) => getCommentKind(comment) === "vitrine"),
+              };
+
+              const filteredPending = pending.filter((comment) => {
+                if (commentFilterType !== "all" && getCommentKind(comment) !== commentFilterType) return false;
+                if (commentFilterTiming === "due" && dayOf(comment) > today) return false;
+                if (commentFilterTiming === "future" && dayOf(comment) <= today) return false;
+                return true;
+              });
+
+              const pendingIds = pending.map((comment) => comment.id);
+              const selectedPendingIds = selectedCommentIds.filter((id) => pendingIds.includes(id));
+              const filteredIds = filteredPending.map((comment) => comment.id);
+              const selectedInFilteredCount = filteredIds.filter((id) => selectedPendingIds.includes(id)).length;
+              const allFilteredSelected = filteredIds.length > 0 && selectedInFilteredCount === filteredIds.length;
+
+              const toggleSelectComment = (commentId: string) => {
+                setSelectedCommentIds((ids) => ids.includes(commentId) ? ids.filter((id) => id !== commentId) : [...ids, commentId]);
+              };
+
+              const toggleSelectAllFiltered = () => {
+                if (!filteredIds.length) return;
+                if (allFilteredSelected) {
+                  setSelectedCommentIds((ids) => ids.filter((id) => !filteredIds.includes(id)));
+                } else {
+                  setSelectedCommentIds((ids) => Array.from(new Set([...ids, ...filteredIds])));
+                }
+              };
+
+              const toggleSelectByKind = (kind: CommentKind) => {
+                const kindIds = pendingByKind[kind].map((comment) => comment.id);
+                if (!kindIds.length) return;
+                const allKindSelected = kindIds.every((id) => selectedPendingIds.includes(id));
+                setSelectedCommentIds((ids) => allKindSelected ? ids.filter((id) => !kindIds.includes(id)) : Array.from(new Set([...ids, ...kindIds])));
+              };
+
+              const approveBatch = async (idsToApprove: string[], label?: string) => {
+                const validIds = idsToApprove.filter((id) => pendingIds.includes(id));
+                if (!validIds.length) return;
                 setLoading(true);
                 let succeeded = 0;
                 const failed: string[] = [];
-                for (const id of ids) {
+                for (const id of validIds) {
                   try {
                     await adminRequest("/api/comments/admin", { method: "PATCH", body: JSON.stringify({ id, status: "approved" }) });
                     succeeded++;
@@ -2688,160 +2742,470 @@ export default function AdminDashboard() {
                     failed.push(id);
                   }
                 }
-                setSelectedCommentIds(failed);
+                setSelectedCommentIds((prev) => prev.filter((id) => !validIds.includes(id) || failed.includes(id)));
                 await fetchComments();
-                setMessage(`${succeeded} comentário(s) aprovado(s).${failed.length ? ` ${failed.length} não puderam ser aprovados; tente novamente.` : ""}`);
+                setMessage(`${succeeded} comentário(s)${label ? ` de ${label}` : ""} aprovado(s) com sucesso! ✨${failed.length ? ` (${failed.length} falharam, tente novamente)` : ""}`);
                 setLoading(false);
               };
+
               const renderComment = (comment: SiteComment) => {
                 const journal = Array.isArray(comment.journal) ? comment.journal[0] : comment.journal;
                 const product = Array.isArray(comment.product) ? comment.product[0] : comment.product;
-                const originLabel = getCommentType(comment);
+                const kind = getCommentKind(comment);
+                const meta = KIND_META[kind];
                 const publicSignature = comment.hide_reader_name ? "Anônimo" : (comment.reader_name?.trim().split(/\s+/)[0] || "Anônimo");
-                const isSelected = selectedCommentIds.includes(comment.id);
+                const isSelected = selectedPendingIds.includes(comment.id);
+                const isPending = comment.status === "pending";
+                const isScheduledFuture = dayOf(comment) > today;
+
                 return (
-                  <article key={comment.id} className={`rounded-2xl border p-5 transition-colors ${comment.status === "pending" ? (isSelected ? "border-[var(--color-gold)] bg-[#481e28]" : "border-[var(--color-gold)]/70 bg-[#3a1820]") : "border-[var(--color-wine-light)] bg-[var(--color-wine-dark)]"}`}>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        {comment.status === "pending" && (
-                          <label className="mb-3 inline-flex cursor-pointer items-center gap-2.5 rounded-lg border border-[var(--color-wine-light)] bg-black/20 px-3 py-1.5 text-xs font-bold text-[var(--color-gold-light)] hover:border-[var(--color-gold)]">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={(event) => setSelectedCommentIds((ids) => event.target.checked ? Array.from(new Set([...ids, comment.id])) : ids.filter((id) => id !== comment.id))}
-                              className="h-4 w-4 accent-[var(--color-gold)]"
-                            />
-                            <span>{isSelected ? "Selecionado (clique para desmarcar)" : "Selecionar para aprovação"}</span>
-                          </label>
+                  <article
+                    key={comment.id}
+                    onClick={() => { if (isPending && !loading) toggleSelectComment(comment.id); }}
+                    className={`group relative rounded-2xl border p-5 transition-all ${
+                      isPending
+                        ? isSelected
+                          ? "cursor-pointer border-[var(--color-gold)] bg-gradient-to-br from-[#4a1f29] to-[#2e1218] shadow-[0_0_0_1px_rgba(212,175,55,0.35),0_12px_28px_-10px_rgba(0,0,0,0.6)]"
+                          : "cursor-pointer border-[var(--color-wine-light)] bg-[#261116] hover:border-[var(--color-gold)]/60 hover:bg-[#2f151b]"
+                        : "border-[var(--color-wine-light)] bg-[var(--color-wine-dark)]"
+                    }`}
+                  >
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex items-start gap-3.5">
+                        {isPending && (
+                          <div className="pt-0.5" onClick={(e) => e.stopPropagation()}>
+                            <label className="flex cursor-pointer items-center" title={isSelected ? "Desmarcar este comentário" : "Selecionar este comentário"}>
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleSelectComment(comment.id)}
+                                className="sr-only"
+                              />
+                              <span
+                                className={`flex h-6 w-6 items-center justify-center rounded-lg border-2 text-xs font-bold transition-all ${
+                                  isSelected
+                                    ? "border-[var(--color-gold)] bg-[var(--color-gold)] text-[var(--color-wine-dark)] shadow-sm"
+                                    : "border-[var(--color-gold-light)]/40 bg-black/25 text-transparent group-hover:border-[var(--color-gold)]"
+                                }`}
+                              >
+                                ✓
+                              </span>
+                            </label>
+                          </div>
                         )}
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-xs font-bold uppercase tracking-widest text-[var(--color-gold)]">{comment.status === "pending" ? "Pendente" : comment.status === "approved" ? "Aprovado" : "Rejeitado"}</p>
-                          <span className="rounded-full border border-[var(--color-wine-light)] px-2 py-0.5 text-[10px] uppercase tracking-widest text-[var(--color-gold-light)] opacity-70">{originLabel}</span>
-                          {comment.origin === "social_proof" && <span className="rounded-full border border-[var(--color-gold)] px-2 py-0.5 text-[10px] uppercase text-[var(--color-gold)]">Gerado por IA</span>}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${meta.badgeClass}`}>
+                              <span>{meta.icon}</span>
+                              <span>{meta.shortLabel}</span>
+                            </span>
+                            {comment.origin === "social_proof" ? (
+                              <span className="rounded-full border border-[var(--color-gold)]/50 bg-[var(--color-gold)]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-gold)]">
+                                Sugestão IA
+                              </span>
+                            ) : (
+                              <span className="rounded-full border border-sky-300/40 bg-sky-950/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-200">
+                                Leitora real
+                              </span>
+                            )}
+                            {isPending && (
+                              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${isScheduledFuture ? "bg-purple-950/70 text-purple-200 border border-purple-400/30" : "bg-amber-400/15 text-[var(--color-gold)] border border-[var(--color-gold)]/40"}`}>
+                                {isScheduledFuture ? "Agendado" : "Pronto p/ aprovar"}
+                              </span>
+                            )}
+                            {!isPending && (
+                              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${comment.status === "approved" ? "bg-emerald-950/80 text-emerald-200 border border-emerald-400/30" : "bg-red-950/80 text-red-200 border border-red-400/30"}`}>
+                                {comment.status === "approved" ? "Aprovado" : "Rejeitado"}
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="mt-2 font-serif text-lg leading-snug text-[var(--color-gold-light)] sm:text-xl">
+                            {journal?.title || product?.title || "Papo de Mulher"}
+                          </h3>
+
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-gold-light)] opacity-75">
+                            <span>
+                              Assinatura no site: <strong className="text-[var(--color-gold)]">{publicSignature}</strong>
+                              {comment.reader_name && comment.hide_reader_name ? ` (${comment.reader_name})` : ""}
+                            </span>
+                            <span className="opacity-40">•</span>
+                            <span>
+                              {comment.scheduled_at ? "Data prevista: " : "Enviado em: "}
+                              {new Date(comment.scheduled_at || comment.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
+                            </span>
+                            {comment.origin !== "social_proof" && (
+                              <>
+                                <span className="opacity-40">•</span>
+                                <span className="opacity-75">{comment.email}</span>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <h3 className="mt-2 font-serif text-xl text-[var(--color-gold-light)]">{journal?.title || product?.title || "Papo de Mulher"}</h3>
-                        <p className="mt-1 text-xs text-[var(--color-gold-light)] opacity-55">{comment.origin === "social_proof" ? "Prova social" : comment.email} • {comment.scheduled_at ? "Previsto para " : "Recebido em "}{new Date(comment.scheduled_at || comment.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
-                        <p className="mt-1 text-xs text-[var(--color-gold-light)] opacity-70">Nome: {comment.reader_name || "não informado"} • No site: {publicSignature}</p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        {comment.status !== "approved" && <button onClick={() => handleCommentStatus(comment, "approved")} disabled={loading} className="rounded border border-[var(--color-gold)] px-3 py-1 text-xs text-[var(--color-gold)]">Aprovar</button>}
-                        {comment.status !== "rejected" && <button onClick={() => handleCommentStatus(comment, "rejected")} disabled={loading} className="rounded border border-red-900 px-3 py-1 text-xs text-red-300">Rejeitar</button>}
-                        {comment.status !== "pending" && <button onClick={() => handleCommentStatus(comment, "pending")} disabled={loading} className="rounded border border-[var(--color-wine-light)] px-3 py-1 text-xs text-[var(--color-gold-light)]">Voltar para pendente</button>}
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 self-end sm:self-start" onClick={(e) => e.stopPropagation()}>
+                        {isPending && (
+                          <button
+                            type="button"
+                            onClick={() => toggleSelectComment(comment.id)}
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                              isSelected
+                                ? "border-[var(--color-gold)] bg-[var(--color-gold)]/20 text-[var(--color-gold)]"
+                                : "border-[var(--color-wine-light)] bg-black/20 text-[var(--color-gold-light)] opacity-80 hover:opacity-100"
+                            }`}
+                          >
+                            {isSelected ? "✓ Marcado" : "Selecionar"}
+                          </button>
+                        )}
+                        {comment.status !== "approved" && (
+                          <button
+                            type="button"
+                            onClick={() => handleCommentStatus(comment, "approved")}
+                            disabled={loading}
+                            className="rounded-lg bg-[var(--color-gold)] px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--color-wine-dark)] transition hover:brightness-110 disabled:opacity-50"
+                          >
+                            Aprovar já
+                          </button>
+                        )}
+                        {comment.status !== "rejected" && (
+                          <button
+                            type="button"
+                            onClick={() => handleCommentStatus(comment, "rejected")}
+                            disabled={loading}
+                            className="rounded-lg border border-red-800/80 bg-red-950/30 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-900/40 disabled:opacity-50"
+                          >
+                            Rejeitar
+                          </button>
+                        )}
+                        {comment.status !== "pending" && (
+                          <button
+                            type="button"
+                            onClick={() => handleCommentStatus(comment, "pending")}
+                            disabled={loading}
+                            className="rounded-lg border border-[var(--color-wine-light)] px-3 py-1.5 text-xs text-[var(--color-gold-light)] transition hover:border-[var(--color-gold)] disabled:opacity-50"
+                          >
+                            Voltar p/ pendente
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <p className="mt-4 whitespace-pre-wrap leading-7 text-[var(--color-gold-light)]">{comment.body}</p>
+
+                    <div className={`mt-4 rounded-xl border p-4 ${isPending ? "border-white/10 bg-black/20" : "border-[var(--color-wine-light)]/60 bg-black/15"}`}>
+                      <p className="whitespace-pre-wrap text-[15px] leading-7 text-[var(--color-gold-light)]">{comment.body}</p>
+                    </div>
+
                     {comment.status === "approved" && (
-                      <div className="mt-4 border-t border-[var(--color-wine-light)] pt-4">
-                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--color-gold)]">Minha resposta (aparece no site{comment.author_reply ? "" : " e vai por email se ela estiver na lista"})</label>
-                        <textarea rows={3} value={replyDrafts[comment.id] ?? comment.author_reply ?? ""} onChange={(e) => setReplyDrafts((drafts) => ({ ...drafts, [comment.id]: e.target.value }))} placeholder="Responda com carinho, como numa conversa de amigas..." className="mt-2 w-full bg-[var(--color-wine-dark)] border border-[var(--color-wine-light)] rounded px-4 py-3 text-[var(--color-gold-light)]" />
+                      <div className="mt-4 border-t border-[var(--color-wine-light)] pt-4" onClick={(e) => e.stopPropagation()}>
+                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--color-gold)]">
+                          Minha resposta (aparece no site{comment.author_reply ? "" : " e vai por email se ela estiver na lista"})
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={replyDrafts[comment.id] ?? comment.author_reply ?? ""}
+                          onChange={(e) => setReplyDrafts((drafts) => ({ ...drafts, [comment.id]: e.target.value }))}
+                          placeholder="Responda com carinho, como numa conversa de amigas..."
+                          className="mt-2 w-full rounded-xl border border-[var(--color-wine-light)] bg-[var(--color-wine-dark)] px-4 py-3 text-[var(--color-gold-light)]"
+                        />
                         <VoiceInputButton onText={(t) => setReplyDrafts((drafts) => { const current = drafts[comment.id] ?? comment.author_reply ?? ""; return { ...drafts, [comment.id]: (current.trim() ? current.replace(/\s*$/, " ") : "") + t }; })} />
-                        <button type="button" onClick={() => handleCommentReply(comment)} disabled={loading} className="mt-3 rounded border border-[var(--color-gold)] px-4 py-2 text-xs font-bold uppercase tracking-widest text-[var(--color-gold)]">Salvar resposta</button>
+                        <button
+                          type="button"
+                          onClick={() => handleCommentReply(comment)}
+                          disabled={loading}
+                          className="mt-3 rounded-lg border border-[var(--color-gold)] px-4 py-2 text-xs font-bold uppercase tracking-widest text-[var(--color-gold)] hover:bg-[var(--color-gold)]/10"
+                        >
+                          Salvar resposta
+                        </button>
                       </div>
                     )}
                   </article>
                 );
               };
+
               return (
-                <div className="space-y-8">
-                  <div className="rounded-2xl border border-[var(--color-wine-light)] bg-[var(--color-wine-dark)] p-5">
-                    <p className="eyebrow">O papo continuou por aqui</p>
-                    <h2 className="font-display mt-2 text-3xl text-[var(--color-gold)]">Comentários</h2>
-                    <p className="mt-2 text-sm leading-6 text-[var(--color-gold-light)] opacity-70">As leitoras enviam nome, email e impressão. O email fica só para você; no site aparece apenas o primeiro nome, ou Anônimo quando elas pedem privacidade.</p>
-                    <label className="mt-4 flex items-center gap-2 text-sm text-[var(--color-gold-light)]"><input type="checkbox" checked={automaticSocialComments} disabled={!socialSettingReady} onChange={async (event) => { const enabled = event.target.checked; const { error } = await supabase.from("editorial_settings").upsert({ key: "automatic_social_comments", enabled }); if (error) setMessage(`Não consegui salvar a configuração: ${error.message}`); else { setAutomaticSocialComments(enabled); setMessage(enabled ? "Geração automática de prova social ativada." : "Geração automática de prova social desativada."); } }} /> Gerar sugestões de prova social junto com novos artigos</label>
-                    <p className="mt-2 text-xs text-[var(--color-gold-light)] opacity-60">As sugestões ficam pendentes até você aprovar. Desativar vale para novas gerações.</p>
-                    {unsavedSocialRows.length > 0 && <div className="mt-4 text-sm text-amber-200">{unsavedSocialRows.length} sugestões do artigo salvo ainda não foram guardadas. Não feche esta página antes de tentar novamente. <button type="button" className="underline" onClick={async () => { const { error } = await supabase.from("journal_comments").upsert(unsavedSocialRows, { onConflict: "id", ignoreDuplicates: true }); if (error) setMessage(`Não consegui guardar as sugestões: ${error.message}`); else { setUnsavedSocialRows([]); setMessage("Sugestões guardadas para aprovação."); await fetchComments(); } }}>Tentar guardar novamente</button></div>}
+                <div className="space-y-6">
+                  {/* Cabeçalho da Central de Comentários */}
+                  <div className="rounded-3xl border border-[var(--color-wine-light)] bg-gradient-to-br from-[var(--color-wine-dark)] to-[#180b0e] p-6">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                      <div>
+                        <p className="eyebrow">Roda de conversa</p>
+                        <h2 className="font-display mt-1 text-3xl text-[var(--color-gold)]">Central de Comentários</h2>
+                        <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[var(--color-gold-light)] opacity-75">
+                          Filtre por seção, selecione tudo de uma vez ou desmarque quem quiser clicando direto no cartão antes de aprovar.
+                        </p>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-3 self-start rounded-2xl border border-[var(--color-wine-light)] bg-black/25 px-4 py-3 text-xs text-[var(--color-gold-light)] transition hover:border-[var(--color-gold)]/60">
+                        <input
+                          type="checkbox"
+                          checked={automaticSocialComments}
+                          disabled={!socialSettingReady}
+                          className="h-4 w-4 accent-[var(--color-gold)]"
+                          onChange={async (event) => {
+                            const enabled = event.target.checked;
+                            const { error } = await supabase.from("editorial_settings").upsert({ key: "automatic_social_comments", enabled });
+                            if (error) setMessage(`Não consegui salvar a configuração: ${error.message}`);
+                            else {
+                              setAutomaticSocialComments(enabled);
+                              setMessage(enabled ? "Geração automática de prova social ativada." : "Geração automática de prova social desativada.");
+                            }
+                          }}
+                        />
+                        <span>
+                          <strong className="block text-[var(--color-gold)]">Prova social automática</strong>
+                          <span className="opacity-70">Gerar sugestões ao criar novos posts</span>
+                        </span>
+                      </label>
+                    </div>
+
+                    {unsavedSocialRows.length > 0 && (
+                      <div className="mt-4 rounded-xl border border-amber-400/50 bg-amber-950/40 p-3.5 text-sm text-amber-200">
+                        {unsavedSocialRows.length} sugestões do artigo salvo ainda não foram guardadas.{" "}
+                        <button
+                          type="button"
+                          className="font-bold underline"
+                          onClick={async () => {
+                            const { error } = await supabase.from("journal_comments").upsert(unsavedSocialRows, { onConflict: "id", ignoreDuplicates: true });
+                            if (error) setMessage(`Não consegui guardar as sugestões: ${error.message}`);
+                            else {
+                              setUnsavedSocialRows([]);
+                              setMessage("Sugestões guardadas para aprovação.");
+                              await fetchComments();
+                            }
+                          }}
+                        >
+                          Tentar guardar novamente
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {comments.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[var(--color-wine-light)] p-8 text-center text-sm text-[var(--color-gold-light)] opacity-70">Nenhum comentário chegou por enquanto.</div>
+                    <div className="rounded-2xl border border-dashed border-[var(--color-wine-light)] p-10 text-center text-sm text-[var(--color-gold-light)] opacity-70">
+                      Nenhum comentário chegou por enquanto.
+                    </div>
                   ) : (
                     <>
-                      <section>
-                        {pending.length > 0 && (
-                          <div className="mb-4 space-y-3 rounded-2xl border border-[var(--color-gold)]/60 bg-[#1a0f12] p-4 text-sm text-[var(--color-gold-light)]">
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-wine-light)] pb-3 text-xs">
-                              <span className="font-bold uppercase tracking-widest text-[var(--color-gold)]">Aprovação em lote · {selectedPendingIds.length} de {pending.length} selecionado(s)</span>
-                              <div className="flex flex-wrap items-center gap-2 opacity-75">
-                                <span>{due.length} de hoje ou anteriores · {pending.length - due.length} futuro(s)</span>
-                                {Object.entries(futureCounts).sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => <span key={day} className="rounded border border-[var(--color-wine-light)] px-2 py-0.5">{day.split("-").reverse().join("/")}: {count}</span>)}
+                      {pending.length > 0 && (
+                        <div className="space-y-4">
+                          {/* Painel de Categorias: Filtro + Seleção / Aprovação Rápida por Tipo */}
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            {/* Card: Todos */}
+                            <div
+                              onClick={() => setCommentFilterType("all")}
+                              className={`cursor-pointer rounded-2xl border p-4 transition-all ${
+                                commentFilterType === "all"
+                                  ? "border-[var(--color-gold)] bg-[#35171f] shadow-md"
+                                  : "border-[var(--color-wine-light)] bg-[#1c0d11] opacity-80 hover:opacity-100"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold uppercase tracking-widest text-[var(--color-gold-light)] opacity-75">Todos Pendentes</span>
+                                <span className="rounded-full bg-[var(--color-gold)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-wine-dark)]">{pending.length}</span>
+                              </div>
+                              <p className="mt-1 text-xs text-[var(--color-gold-light)] opacity-65">
+                                {due.length} para hoje · {future.length} agendado(s)
+                              </p>
+                              <div className="mt-3 flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const allSelected = pendingIds.every((id) => selectedPendingIds.includes(id));
+                                    setSelectedCommentIds(allSelected ? [] : pendingIds);
+                                  }}
+                                  className="flex-1 rounded-lg border border-[var(--color-gold)]/60 bg-black/25 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-gold)] transition hover:bg-[var(--color-gold)]/15"
+                                >
+                                  {pendingIds.every((id) => selectedPendingIds.includes(id)) ? "Desmarcar tudo" : "Marcar todos"}
+                                </button>
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                className={`rounded-lg border px-3 py-2 text-xs font-bold uppercase tracking-wider transition ${allPendingSelected ? "border-[var(--color-gold)] bg-[var(--color-gold)]/15 text-[var(--color-gold)]" : "border-[var(--color-gold)] text-[var(--color-gold-light)] hover:bg-[var(--color-wine-light)]"}`}
-                                onClick={() => setSelectedCommentIds(allPendingSelected ? [] : pendingIds)}
-                              >
-                                {allPendingSelected ? "Desmarcar tudo" : `Selecionar tudo (${pending.length})`}
-                              </button>
-                              <button
-                                type="button"
-                                className="rounded-lg border border-[var(--color-wine-light)] px-3 py-2 text-xs font-bold uppercase tracking-wider text-[var(--color-gold-light)] hover:border-[var(--color-gold)]"
-                                onClick={() => setSelectedCommentIds(due.map((comment) => comment.id))}
-                              >
-                                Hoje e anteriores ({due.length})
-                              </button>
-                              {selectedPendingIds.length > 0 && (
+                            {/* Cards por Tipo de Artigo: Crônicas (Papo), Estudei, Vitrine */}
+                            {(["papo", "estudei", "vitrine"] as CommentKind[]).map((kind) => {
+                              const meta = KIND_META[kind];
+                              const list = pendingByKind[kind];
+                              const count = list.length;
+                              const selectedCount = list.filter((item) => selectedPendingIds.includes(item.id)).length;
+                              const allKindSelected = count > 0 && selectedCount === count;
+                              const isActiveFilter = commentFilterType === kind;
+
+                              return (
+                                <div
+                                  key={kind}
+                                  onClick={() => setCommentFilterType(isActiveFilter ? "all" : kind)}
+                                  className={`cursor-pointer rounded-2xl border p-4 transition-all ${
+                                    isActiveFilter
+                                      ? "border-[var(--color-gold)] bg-[#35171f] shadow-md"
+                                      : "border-[var(--color-wine-light)] bg-[#1c0d11] opacity-85 hover:border-[var(--color-gold)]/50 hover:opacity-100"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="truncate text-xs font-bold uppercase tracking-wider text-[var(--color-gold-light)]">
+                                      {meta.icon} {kind === "papo" ? "Crônicas (Papo)" : kind === "estudei" ? "Estudei" : "Vitrine"}
+                                    </span>
+                                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${count > 0 ? "bg-[var(--color-gold)]/20 text-[var(--color-gold)] border border-[var(--color-gold)]/40" : "bg-white/5 text-[var(--color-gold-light)] opacity-40"}`}>
+                                      {count}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 text-xs text-[var(--color-gold-light)] opacity-65">
+                                    {count === 0 ? "Nenhum pendente" : `${selectedCount} de ${count} marcado(s)`}
+                                  </p>
+                                  <div className="mt-3 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                    <button
+                                      type="button"
+                                      disabled={count === 0 || loading}
+                                      onClick={() => toggleSelectByKind(kind)}
+                                      className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider transition disabled:opacity-30 ${
+                                        allKindSelected
+                                          ? "border-[var(--color-gold)] bg-[var(--color-gold)]/20 text-[var(--color-gold)]"
+                                          : "border-[var(--color-wine-light)] bg-black/25 text-[var(--color-gold-light)] hover:border-[var(--color-gold)]"
+                                      }`}
+                                    >
+                                      {allKindSelected ? "✓ Marcados" : "Selecionar"}
+                                    </button>
+                                    {count > 0 && (
+                                      <button
+                                        type="button"
+                                        disabled={loading}
+                                        onClick={() => approveBatch(list.map((c) => c.id), kind === "papo" ? "Crônicas" : kind === "estudei" ? "Estudei" : "Vitrine")}
+                                        title={`Aprovar todos de ${meta.label} imediatamente`}
+                                        className="rounded-lg bg-[var(--color-gold)]/90 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-wine-dark)] transition hover:bg-[var(--color-gold)] disabled:opacity-40"
+                                      >
+                                        Aprovar ({count})
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Barra de Controle & Ação em Lote (Sticky no topo ao rolar) */}
+                          <div className="sticky top-3 z-20 rounded-2xl border border-[var(--color-gold)]/70 bg-[#1a0c10]/95 p-4 shadow-2xl backdrop-blur-md">
+                            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
-                                  className="rounded-lg border border-[var(--color-wine-light)] px-3 py-2 text-xs uppercase tracking-wider text-[var(--color-gold-light)] opacity-80 hover:opacity-100"
-                                  onClick={() => setSelectedCommentIds([])}
+                                  onClick={toggleSelectAllFiltered}
+                                  disabled={filteredPending.length === 0}
+                                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition disabled:opacity-40 ${
+                                    allFilteredSelected
+                                      ? "border-[var(--color-gold)] bg-[var(--color-gold)]/20 text-[var(--color-gold)]"
+                                      : "border-[var(--color-gold)]/60 bg-black/30 text-[var(--color-gold-light)] hover:bg-[var(--color-wine-light)]"
+                                  }`}
                                 >
-                                  Limpar seleção
+                                  <span>{allFilteredSelected ? "☑" : "☐"}</span>
+                                  <span>
+                                    {allFilteredSelected
+                                      ? `Desmarcar lista visível (${filteredPending.length})`
+                                      : `Selecionar lista visível (${filteredPending.length})`}
+                                  </span>
                                 </button>
-                              )}
-                            </div>
 
-                            <div className="flex flex-wrap items-center gap-2 pt-1">
-                              <span className="text-xs font-bold uppercase tracking-widest text-[var(--color-gold-light)] opacity-70">Por tipo de artigo:</span>
-                              {commentTypes.map((type) => {
-                                const typeComments = pending.filter((comment) => getCommentType(comment) === type);
-                                const count = typeComments.length;
-                                const selectedInType = typeComments.filter((comment) => selectedCommentIds.includes(comment.id)).length;
-                                const allInTypeSelected = count > 0 && selectedInType === count;
-                                return (
+                                {/* Filtro rápido de prazo */}
+                                <div className="inline-flex rounded-xl border border-[var(--color-wine-light)] bg-black/30 p-1">
+                                  {([
+                                    ["all", `Todos (${pending.length})`],
+                                    ["due", `De hoje/anteriores (${due.length})`],
+                                    ["future", `Agendados (${future.length})`],
+                                  ] as const).map(([key, label]) => (
+                                    <button
+                                      key={key}
+                                      type="button"
+                                      onClick={() => setCommentFilterTiming(key)}
+                                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                                        commentFilterTiming === key
+                                          ? "bg-[var(--color-wine)] text-[var(--color-gold)]"
+                                          : "text-[var(--color-gold-light)] opacity-65 hover:opacity-100"
+                                      }`}
+                                    >
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                {selectedPendingIds.length > 0 && (
                                   <button
-                                    key={type}
                                     type="button"
-                                    disabled={count === 0}
-                                    onClick={() => toggleTypeSelection(type)}
-                                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-35 ${allInTypeSelected ? "border-[var(--color-gold)] bg-[var(--color-gold)]/20 text-[var(--color-gold)]" : "border-[var(--color-wine-light)] bg-[var(--color-wine-dark)] text-[var(--color-gold-light)] hover:border-[var(--color-gold)]"}`}
+                                    onClick={() => setSelectedCommentIds([])}
+                                    className="rounded-xl border border-[var(--color-wine-light)] px-3 py-2 text-xs text-[var(--color-gold-light)] opacity-75 transition hover:border-red-400 hover:text-red-200 hover:opacity-100"
                                   >
-                                    {allInTypeSelected ? `✓ ${type} (${count})` : `Selecionar ${type} (${count})`}
+                                    Limpar seleção
                                   </button>
-                                );
-                              })}
-                            </div>
+                                )}
+                              </div>
 
-                            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-wine-light)] pt-3">
-                              <p className="text-xs text-[var(--color-gold-light)] opacity-70">Dica: você pode desmarcar qualquer comentário individualmente na caixinha de cada card abaixo antes de aprovar.</p>
-                              <button
-                                type="button"
-                                className="rounded-lg bg-gradient-to-r from-[var(--color-gold)] to-[#b5952f] px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-[var(--color-wine-dark)] transition hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100"
-                                disabled={loading || !selectedPendingIds.length}
-                                onClick={approveSelected}
-                              >
-                                {loading ? "Aprovando..." : `Aprovar todos selecionados (${selectedPendingIds.length})`}
-                              </button>
+                              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-wine-light)] pt-3 lg:border-t-0 lg:pt-0">
+                                <div className="text-xs text-[var(--color-gold-light)]">
+                                  <strong className="text-sm text-[var(--color-gold)]">{selectedPendingIds.length}</strong> de {pending.length} selecionado(s)
+                                  {commentFilterType !== "all" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setCommentFilterType("all")}
+                                      className="ml-2 underline opacity-75 hover:opacity-100"
+                                    >
+                                      (ver todas as seções)
+                                    </button>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  disabled={loading || selectedPendingIds.length === 0}
+                                  onClick={() => approveBatch(selectedPendingIds)}
+                                  className="rounded-xl bg-gradient-to-r from-[var(--color-gold)] to-[#c59b27] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-[var(--color-wine-dark)] shadow-lg transition hover:scale-[1.02] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+                                >
+                                  {loading ? "Aprovando..." : `✓ Aprovar selecionados (${selectedPendingIds.length})`}
+                                </button>
+                              </div>
                             </div>
                           </div>
-                        )}
-                        <div className="mb-3 flex items-center justify-between">
-                          <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--color-gold)]">Precisa da sua ação</h3>
-                          <span className={`rounded-full px-3 py-1 text-xs font-bold ${pending.length > 0 ? "bg-[var(--color-gold)] text-[var(--color-wine-dark)]" : "bg-[var(--color-wine-light)] text-[var(--color-gold-light)] opacity-60"}`}>{pending.length}</span>
                         </div>
+                      )}
+
+                      <section className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--color-gold)]">
+                              {commentFilterType === "all"
+                                ? "Fila de aprovação"
+                                : `Fila: ${KIND_META[commentFilterType].label}`}
+                            </h3>
+                            <span className="rounded-full bg-[var(--color-gold)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-wine-dark)]">
+                              {filteredPending.length}
+                            </span>
+                          </div>
+                          {pending.length > 0 && (
+                            <p className="text-xs text-[var(--color-gold-light)] opacity-60">
+                              💡 Toque em qualquer cartão para marcar ou desmarcar antes de aprovar
+                            </p>
+                          )}
+                        </div>
+
                         {pending.length === 0 ? (
-                          <div className="rounded-2xl border border-dashed border-[var(--color-wine-light)] p-6 text-center text-sm text-[var(--color-gold-light)] opacity-60">Tudo em dia! Nenhum comentário esperando moderação. ✨</div>
+                          <div className="rounded-2xl border border-dashed border-[var(--color-wine-light)] p-8 text-center text-sm text-[var(--color-gold-light)] opacity-60">
+                            Tudo em dia! Nenhum comentário esperando moderação. ✨
+                          </div>
+                        ) : filteredPending.length === 0 ? (
+                          <div className="rounded-2xl border border-dashed border-[var(--color-wine-light)] p-8 text-center text-sm text-[var(--color-gold-light)] opacity-75">
+                            Nenhum comentário pendente neste filtro.{" "}
+                            <button
+                              type="button"
+                              onClick={() => { setCommentFilterType("all"); setCommentFilterTiming("all"); }}
+                              className="font-bold text-[var(--color-gold)] underline"
+                            >
+                              Mostrar todos os {pending.length} pendentes
+                            </button>
+                          </div>
                         ) : (
-                          <div className="space-y-4">{pending.map(renderComment)}</div>
+                          <div className="space-y-3.5">{filteredPending.map(renderComment)}</div>
                         )}
                       </section>
 
                       {moderated.length > 0 && (
                         <details className="group rounded-2xl border border-[var(--color-wine-light)] bg-[var(--color-wine-dark)]">
-                          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-bold uppercase tracking-widest text-[var(--color-gold-light)]">
-                            <span>Já moderados <span className="opacity-60">({moderated.length})</span></span>
+                          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-bold uppercase tracking-widest text-[var(--color-gold-light)]">
+                            <span>Histórico de comentários já moderados <span className="opacity-60">({moderated.length})</span></span>
                             <span className="text-[var(--color-gold)] transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
                           </summary>
                           <div className="space-y-4 border-t border-[var(--color-wine-light)] p-5">{moderated.map(renderComment)}</div>
