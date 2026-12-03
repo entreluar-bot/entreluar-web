@@ -198,8 +198,9 @@ export function validateReviewCopy(text: string, options: {
       errors.push("O texto não trouxe nenhum dado concreto rastreável do produto, ativo ou pesquisa.");
     }
   }
-  if (!options.notesText?.trim() && PERSONAL_CLAIM_PATTERNS.some((pattern) => pattern.test(text))) {
-    errors.push("O texto afirmou experiência pessoal sem notas autorizadas.");
+  if (!options.notesText?.trim()) {
+    const claims = PERSONAL_CLAIM_PATTERNS.flatMap((pattern) => text.match(pattern)?.slice(0, 1) ?? []);
+    if (claims.length) errors.push(`A IA usou linguagem de experiência pessoal (${claims.join(", ")}). Com as notas em branco, descreva o que a pesquisa mostrou.`);
   }
   if (Object.prototype.hasOwnProperty.call(options, "sensoryEvidenceText") && !options.sensoryEvidenceText?.trim() && SENSORY_PATTERNS.some((pattern) => pattern.test(text))) {
     errors.push("O texto descreveu sensorial sem informação confirmada.");

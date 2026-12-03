@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
-import { getProductCreativeDirection, originalityRules } from "@/lib/creative-direction";
+import { getEditorialDirection, getProductCreativeDirection, originalityRules } from "@/lib/creative-direction";
 import { authenticateAiRequest } from "@/lib/ai/auth";
 import { loadAiContext, parseJson, recordGeneration, suggestMemoryFromNotes, topicTags } from "@/lib/ai/context";
 import { validateAccessoryTrace, validateReviewCopy } from "@/lib/ai/copy-quality";
@@ -180,11 +180,16 @@ Retorne resumo factual de até 3.500 caracteres com ativos confirmados, funçõe
     const tags = excludeLifeTopic((tagRows || []) as Tag[]);
     const socialContext = await prepareArticleComments(supabase, body.generateSocialComments === true, productName);
     const writingSchema = socialContext ? { ...productSchema, properties: { ...productSchema.properties, socialComments: socialCommentsSchema }, required: [...productSchema.required, "socialComments"] } : productSchema;
-    const writingPrompt = `${LUANA_VOICE}\n${TRUTH_RULES}\n${SIMPLE_LANGUAGE_RULES}\n${SCIENCE_RULES}\n${PRODUCT_REVIEW_STYLE_RULES}\n${QUICK_SUMMARY_RULES}\n${QUICK_SUMMARY_RULES_ARTIGO}\n${TAG_SUGGESTION_RULES}\n${POLL_SUGGESTION_RULES}\n${context.memoryPrompt}\n${context.antiRepetitionPrompt}
+    const notes = impressions?.trim();
+    const direction = notes ? getProductCreativeDirection() : getEditorialDirection({ hasResearch: true });
+    const experienceBrief = notes
+      ? `Notas pessoais: "${notes}". Status: ${resolvedStatus}. Tempo de uso: ${testDuration || "não informado"}.`
+      : "Resenha baseada exclusivamente na pesquisa. Em todos os campos, use a primeira pessoa para contar o que encontrei na fórmula. Atribua o modo de uso e as características do produto às fontes. Evite qualquer menção a teste pessoal, inclusive para dizer que não testou.";
+    const writingPrompt = `${LUANA_VOICE}\n${TRUTH_RULES}\n${SIMPLE_LANGUAGE_RULES}\n${SCIENCE_RULES}\n${PRODUCT_REVIEW_STYLE_RULES}\n${QUICK_SUMMARY_RULES}\n${QUICK_SUMMARY_RULES_ARTIGO}\n${TAG_SUGGESTION_RULES}\n${POLL_SUGGESTION_RULES}\n${notes ? context.memoryPrompt : ""}\n${context.antiRepetitionPrompt}
 
-DIREÇÃO CRIATIVA EDITORIAL: ${getProductCreativeDirection()}.\n${originalityRules}
+DIREÇÃO CRIATIVA EDITORIAL: ${direction}.\n${originalityRules}
 Produto: "${productName}". Confiança: ${identificationConfidence}. Link: ${link || "não informado"}.
-Notas pessoais: "${impressions || "Nenhuma experiência pessoal informada; trate como pesquisa, nunca como teste."}". Status: ${resolvedStatus}. Tempo de uso: ${testDuration || "não informado"}.
+${experienceBrief}
 PESQUISA VERIFICADA, SEM EXTRAPOLAR: ${research.summary}
 TAGS DISPONÍVEIS:
 ${formatTagsForPrompt(tags)}
@@ -231,7 +236,7 @@ resumoRapido deve resumir o productReview que você acabou de escrever, pra fich
         isEstudei: true,
         enforceEditorialDiversity: true,
       });
-      if (!retryQuality.valid) throw new Error(`A resposta da IA veio incompleta: ${retryQuality.errors.join(" ")}`);
+      if (!retryQuality.valid) throw new Error(`A IA não conseguiu concluir a revisão do texto. ${retryQuality.errors.join(" ")}`);
     }
     timings.writing = Date.now() - writingStartedAt;
     generated.productName ||= productName;

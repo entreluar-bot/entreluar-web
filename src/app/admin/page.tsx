@@ -1662,8 +1662,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.48</p>
-                <p>Atualizado em 28/11/2026 às 11:02</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.49</p>
+                <p>Atualizado em 03/12/2026 às 20:51</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />
