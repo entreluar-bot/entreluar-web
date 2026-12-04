@@ -1668,8 +1668,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.52</p>
-                <p>Atualizado em 03/12/2026 às 21:03</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.53</p>
+                <p>Atualizado em 03/12/2026 às 21:10</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />
@@ -1919,7 +1919,11 @@ export default function AdminDashboard() {
                       {socialPackage && (
                         <details className="rounded-2xl border border-[var(--color-gold)] bg-[#1a0f12] p-4">
                           <summary className="cursor-pointer text-sm font-bold uppercase tracking-widest text-[var(--color-gold)]">Instagram & engajamento deste artigo</summary>
-                          <label className="mt-4 block text-sm text-[var(--color-gold-light)]">Prompt para ChatGPT<textarea value={socialPackage.instagramPrompt} onChange={(e) => setSocialPackage({ ...socialPackage, instagramPrompt: e.target.value })} rows={4} className="mt-1 w-full text-sm" /></label>
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                            <label htmlFor="product-chatgpt-prompt" className="text-sm text-[var(--color-gold-light)]">Prompt para ChatGPT</label>
+                            <button type="button" disabled={!socialPackage.instagramPrompt.trim()} onClick={() => copyText(socialPackage.instagramPrompt, "Prompt")} className="rounded border border-[var(--color-gold)] px-3 py-2 text-xs font-bold uppercase tracking-widest text-[var(--color-gold)] transition hover:bg-[var(--color-gold)]/10 disabled:opacity-50">Copiar prompt</button>
+                          </div>
+                          <textarea id="product-chatgpt-prompt" value={socialPackage.instagramPrompt} onChange={(e) => setSocialPackage({ ...socialPackage, instagramPrompt: e.target.value })} rows={4} className="mt-2 w-full text-sm" />
                           <label className="mt-3 block text-sm text-[var(--color-gold-light)]">Legenda<input value={socialPackage.caption} onChange={(e) => setSocialPackage({ ...socialPackage, caption: e.target.value })} className="mt-1 w-full text-sm" /></label>
                           <p className="mt-3 text-xs text-[var(--color-gold-light)] opacity-70">Gancho: {socialPackage.reelHook} · CTA: {socialPackage.cta}</p>
                         </details>
