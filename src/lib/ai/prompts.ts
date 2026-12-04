@@ -1,5 +1,5 @@
 import { getEditorialDirection, originalityRules } from "@/lib/creative-direction";
-import { LUANA_VOICE, QUICK_SUMMARY_RULES, SIMPLE_LANGUAGE_RULES, TAG_SUGGESTION_RULES, TRUTH_RULES } from "@/lib/ai/identity";
+import { LUANA_VOICE, QUICK_SUMMARY_RULES, SIMPLE_LANGUAGE_RULES, TAG_SUGGESTION_RULES, TRUTH_RULES, VITRINE_COPY_RULES } from "@/lib/ai/identity";
 
 export function buildQuotePrompt(input: {
   existingQuotes: string[];
@@ -43,6 +43,7 @@ ${input.tagsPrompt ? `TAGS DISPONÍVEIS:\n${input.tagsPrompt}\n` : ""}
 Produto de estilo: "${input.title || "Identifique somente se a imagem permitir"}". Link: ${input.link || "não informado"}.
 Notas pessoais da Luana: "${input.impressions || "Nenhuma experiência pessoal informada."}". Status: ${input.experienceStatus}. Tempo de uso: ${input.testDuration || "não informado"}.
 
+${VITRINE_COPY_RULES}
 Escreva uma productReview breve, concreta e fluida, em primeira pessoa, com no máximo 1 emoji.
 - ${hasNotes ? "Use obrigatoriamente ao menos um detalhe concreto das notas pessoais como base do texto e registre esse trecho em inputDetailsUsed." : "Como não há notas pessoais, não invente experiência; inputDetailsUsed deve ser um array vazio."}
 - Inclua uma observação de humor elegante, esperta e ligada a uma situação real do produto. Humor é uma piscadinha, não uma piada forçada; marque humorApplied como true somente se ela estiver no texto.

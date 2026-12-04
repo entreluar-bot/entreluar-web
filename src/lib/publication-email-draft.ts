@@ -14,7 +14,17 @@ const excerptFrom = (content: string, limit = 440) => {
   return `${window.slice(0, window.lastIndexOf(" ")).trim()}…`;
 };
 
-export function buildPublicationEmailDraft(title: string, content: string, kind: "cronica" | "estudei" | "vitrine"): PublicationEmailDraft {
+export function buildPublicationEmailDraft(title: string, content: string, kind: "cronica" | "estudei" | "vitrine", article?: { title: string; content: string }): PublicationEmailDraft {
+  if (kind === "vitrine" && article) {
+    const review = excerptFrom(content.split('<span class="inline-cta-gold">')[0], 300);
+    const explanation = excerptFrom(article.content, 320);
+    return {
+      subject: `Na Vitrine: ${title} e a ciência por trás dele`,
+      preheader: `Conheça o achado e leia o Estudei para te explicar desta edição.`,
+      headline: title,
+      bodyHtml: `<p><strong>Na Vitrine</strong></p><p>${review}</p><p><strong>Estudei para te explicar · ${textFromHtml(article.title)}</strong></p><p>${explanation}</p>`,
+    };
+  }
   const excerpt = excerptFrom(content);
   const lead = kind === "cronica"
     ? "Tem uma conversa nova no Diário — daquelas que a gente leva para a Roda."

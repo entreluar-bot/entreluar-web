@@ -129,7 +129,7 @@ export function parseQuoteLines(text: string): QuoteCandidate[] {
 }
 
 export function validateAccessoryTrace(notes: string, detailsUsed: string[], humorApplied: boolean, review: string) {
-  const errors: string[] = [];
+  const errors = vitrineCopyErrors(review);
   if (!review.trim()) errors.push("O texto da Vitrine ficou vazio.");
   if (!humorApplied) errors.push("Faltou a observação de humor elegante.");
   if (AGE_DEPRECATING_PATTERNS.some((pattern) => pattern.test(review))) {
@@ -165,7 +165,13 @@ function firstSentence(value: string) {
   return plainText(value).split(/[.!?]/)[0]?.trim() || "";
 }
 
+function vitrineCopyErrors(review: string) {
+  const narration = /\b(?:andei\s+(?:estudando|pesquisando|analisando)|ao\s+(?:estudar|analisar|pesquisar)\s+(?:a\s+(?:fórmula|proposta|composição)|o\s+produto))\b/i;
+  return narration.test(plainText(review)) ? ["Na Vitrine, troque a narração da pesquisa por um motivo concreto para escolher o produto."] : [];
+}
+
 export function validateReviewCopy(text: string, options: {
+  vitrineCopy?: string;
   evidenceText?: string;
   notesText?: string;
   sensoryEvidenceText?: string;
@@ -173,7 +179,7 @@ export function validateReviewCopy(text: string, options: {
   isHealthExplainer?: boolean;
   enforceEditorialDiversity?: boolean;
 } = {}) {
-  const errors: string[] = [];
+  const errors = vitrineCopyErrors(options.vitrineCopy || "");
   if (!options.isHealthExplainer) {
     for (const pattern of BANNED_REVIEW_DISCLAIMER_PATTERNS) {
       const match = text.match(pattern)?.[0];

@@ -38,6 +38,15 @@ test("email de crônica fecha o resumo e convida a leitora a continuar no artigo
   expect(draft.bodyHtml).toMatch(/…<\/p>/);
 });
 
+test("Gerar Mágica reúne os dois conteúdos no mesmo rascunho de e-mail", () => {
+  const draft = buildPublicationEmailDraft("Creme", '<p>Minha resenha.</p><span class="inline-cta-gold">CTA da página</span>', "vitrine", {
+    title: "Como o ativo funciona", content: "<p>Minha explicação.</p>",
+  });
+  expect(draft.headline).toBe("Creme");
+  for (const trecho of ["Minha resenha.", "Como o ativo funciona", "Minha explicação."]) expect(draft.bodyHtml).toContain(trecho);
+  expect(draft.bodyHtml).not.toContain("CTA da página");
+});
+
 test("lote válido contém 15 frases sem cotas temáticas", () => {
   expect(validateQuoteBatch(validQuoteBatch(), []).valid).toBe(true);
   expect(validateQuoteBatch(validQuoteBatch().map(({ text }) => ({ text })), []).valid).toBe(true);
@@ -130,6 +139,13 @@ test("direção editorial respeita o material disponível", () => {
 
   const withNotes = getEditorialDirection({ hasResearch: true, hasPersonalNotes: true, hasOfficialProductInfo: true });
   expect(withNotes).toContain("não copie estruturas recentes");
+});
+
+test("Vitrine pede outra versão quando narra a pesquisa, inclusive depois da abertura", () => {
+  const review = "O aplicador vem na tampa. Ao estudar a fórmula, reparei nos ativos.";
+  expect(validateReviewCopy(review, { vitrineCopy: review }).valid).toBe(false);
+  expect(validateAccessoryTrace("", [], true, "Andei estudando essa bolsa.").valid).toBe(false);
+  expect(validateReviewCopy(review, { isEstudei: true }).valid).toBe(true);
 });
 
 test("copy bloqueia experiência e sensorial sem confirmação", () => {

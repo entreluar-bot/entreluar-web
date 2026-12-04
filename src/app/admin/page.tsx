@@ -1055,8 +1055,9 @@ export default function AdminDashboard() {
       setGeneratedBlogPost(data.blogPost);
       setGeneratedSocialComments(Array.isArray(data.socialComments) ? data.socialComments : []);
       setPublicationDrafts({
-        journal: data.blogPost ? buildPublicationEmailDraft(data.blogTitle || title || "Nova resenha", data.blogPost, "estudei") : null,
-        product: data.productReview ? buildPublicationEmailDraft(data.productName || title || "Novo achado", data.productReview, "vitrine") : null,
+        journal: null,
+        product: data.productReview ? buildPublicationEmailDraft(data.productName || title || "Novo achado", data.productReview, "vitrine",
+          !isAccessory && data.blogPost ? { title: data.blogTitle || title || "Nova resenha", content: data.blogPost } : undefined) : null,
       });
       setSocialPackage(buildSocialPackageDraft(data.blogTitle || title, data.blogPost || ""));
       setAccessoryDetailsUsed(Array.isArray(data.inputDetailsUsed) ? data.inputDetailsUsed : []);
@@ -1455,18 +1456,23 @@ export default function AdminDashboard() {
       }
 
       const emailOutcomes: string[] = [];
-      if (journalId && publicationDrafts.journal) {
+      if (productId && publicationDrafts.product) {
+        try {
+          const draft = publicationDrafts.product;
+          const email = journalId ? {
+            ...draft,
+            bodyHtml: `${draft.bodyHtml}<p><a href="https://entreluar.com.br/resenhas/${encodeURIComponent(journalId)}">Ler o Estudei para te explicar</a></p>`,
+          } : draft;
+          const result = await sendPublicationEmail("vitrine", productId, email);
+          const label = journalId ? "e-mail da Vitrine e do Estudei" : "e-mail da Vitrine";
+          emailOutcomes.push(result.failed ? `${label} parcial (${result.accepted} enviado(s))` : `${label} enviado para ${result.accepted} leitora(s)`);
+        } catch (emailError) { emailOutcomes.push(`Vitrine publicada, mas o email precisa ser retomado em Marketing (${emailError instanceof Error ? emailError.message : "falhou"})`); }
+      } else if (journalId && publicationDrafts.journal) {
         try {
           const kind: PublicationEmailKind = blogCategory === "Estudei para te explicar" ? "estudei" : "cronica";
           const result = await sendPublicationEmail(kind, journalId, publicationDrafts.journal);
           emailOutcomes.push(result.failed ? `email do artigo parcial (${result.accepted} enviado(s))` : `email do artigo enviado para ${result.accepted} leitora(s)`);
         } catch (emailError) { emailOutcomes.push(`artigo publicado, mas o email precisa ser retomado em Marketing (${emailError instanceof Error ? emailError.message : "falhou"})`); }
-      }
-      if (productId && publicationDrafts.product) {
-        try {
-          const result = await sendPublicationEmail("vitrine", productId, publicationDrafts.product);
-          emailOutcomes.push(result.failed ? `email da Vitrine parcial (${result.accepted} enviado(s))` : `email da Vitrine enviado para ${result.accepted} leitora(s)`);
-        } catch (emailError) { emailOutcomes.push(`Vitrine publicada, mas o email precisa ser retomado em Marketing (${emailError instanceof Error ? emailError.message : "falhou"})`); }
       }
 
       setMessage(`Sucesso! Tudo publicado no ar.${generatedSocialComments.length && !socialSaveWarning ? ` ${generatedSocialComments.length} sugestões ficaram pendentes para revisão.` : ""}${socialSaveWarning}${emailOutcomes.length ? ` ${emailOutcomes.join(" · ")}.` : ""}`);
@@ -1662,8 +1668,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.49</p>
-                <p>Atualizado em 03/12/2026 às 20:51</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.52</p>
+                <p>Atualizado em 03/12/2026 às 21:03</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />
@@ -1908,8 +1914,7 @@ export default function AdminDashboard() {
                         )}
                       </div>
 
-                      {publicationDraftEditor("product", "Vitrine")}
-                      {!isAccessory && publicationDraftEditor("journal", "Estudei para te explicar")}
+                      {publicationDraftEditor("product", !isAccessory && generatedBlogPost ? "Vitrine e Estudei para te explicar" : "Vitrine")}
 
                       {socialPackage && (
                         <details className="rounded-2xl border border-[var(--color-gold)] bg-[#1a0f12] p-4">

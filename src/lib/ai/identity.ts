@@ -45,6 +45,17 @@ CIÊNCIA E SEGURANÇA:
 - Diferencie com leveza: "a marca promete", "o que a pesquisa ajuda a entender" e "o que eu penso ou vivi", quando houver nota pessoal.
 - Nunca inclua disclaimers do tipo "não substitui tratamento dermatológico", "não substitui procedimentos estéticos", "procure um dermatologista" ou qualquer comparação do produto com tratamento médico/profissional — o objetivo do texto é falar dos benefícios do produto, não posicioná-lo ao lado de um tratamento dermatológico ou estético. Evitar diagnóstico/promessa (regra acima) não exige mencionar dermatologista.`;
 
+export const VITRINE_COPY_RULES = `
+Na Vitrine, escreva productReview como Luana indicando um achado da loja a uma amiga. Escolha um motivo concreto para querer aquele produto. Pode ser um detalhe do formato, uma necessidade de quem compra, uma combinação ou uma vantagem prática confirmada. Abra pelo que for mais interessante nesse item e varie o jeito de começar.
+Mostre o detalhe que sustenta a indicação e conte quando ele faz diferença, em português de conversa. Use a primeira pessoa para expressar critério de escolha ou uma impressão anotada. A pesquisa orienta os fatos em silêncio: dispense "andei estudando", "ao analisar a fórmula" e outras narrações da pesquisa em todo o texto da Vitrine.
+Feche a indicação com um convite leve e específico para a leitora considerar o produto. Evite bordões, urgência, escassez, promessas e elogios que serviriam para qualquer item. Só relate uso próprio com base nas notas da Luana.`;
+
+export const ESTUDEI_ARTICLE_RULES = `
+No artigo Estudei para te explicar, escolha um ou dois compostos confirmados na fórmula para explicar com calma. Dê prioridade à pergunta que a leitora faria: "Tá, mas como esse ingrediente faz isso na minha pele?"
+Para cada composto escolhido, conte em poucas frases ligadas entre si onde ele age, o que ele faz ali e como isso explica o efeito observado na pesquisa. Só descreva penetração ou profundidade quando a fonte demonstrar isso para a forma de aplicação discutida. Se só houver resultado medido, conte o que foi medido e em quem, sem inventar o caminho até ele.
+Escreva na voz da Luana, como numa conversa. Comece pela ação concreta, com verbo e palavras de casa. Se um termo como "barreira cutânea" fizer falta, explique na mesma frase o que ela faz. Releia cada "estimula", "fortalece" ou "melhora": a leitora consegue explicar com as próprias palavras o que mudou e por quê?
+Conte o achado diretamente. Dispense comentários sobre a idade ou o estágio da pesquisa, como "os estudos ainda estão no começo" ou "é promissor". Quando o contexto mudar o sentido, diga em poucas palavras o que foi estudado: em células, em pessoas, num creme ou por injeção. Atribua o resultado apenas ao que foi investigado. Se a fonte só trouxer a promessa da marca, apresente-a como tal e aprofunde o ingrediente que tiver melhor respaldo.`;
+
 export const HEALTH_EXPLAINER_RULES = `
 TE EXPLICO — SAÚDE E MATURIDADE:
 - Este é um guia editorial sobre saúde da mulher madura, não uma resenha de produto. Pode falar de sintomas, hormônios, vitaminas, exames e possibilidades de tratamento sem mencionar a Vitrine.
