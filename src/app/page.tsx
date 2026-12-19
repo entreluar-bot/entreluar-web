@@ -108,6 +108,14 @@ export default async function Home() {
           </div>
         </section>
 
+        <section className="section-space" aria-labelledby="maps-title">
+          <div className="section-kicker"><span className="eyebrow">Do seu jeito</span></div>
+          <h2 id="maps-title" className="section-title mb-4">Dois mapas para<br /><em>começar por você.</em></h2>
+          <p className="muted max-w-2xl leading-7">Sem cadastro obrigatório e sem fórmula pronta. Você responde por aqui, recebe uma direção editorial na hora e decide se quer receber por email um guia prático feito a partir das suas respostas.</p>
+          <EntreluarMaps />
+        </section>
+        <WeeklyLetter source="home-mapas" />
+
         <section className="quote-ribbon glass-panel" aria-label="Pílula de hoje">
           <p className="eyebrow mb-3">Pílula de hoje ☾</p>
           <blockquote>“{dailyQuoteText}”</blockquote>
@@ -145,14 +153,6 @@ export default async function Home() {
             </div>
           </section>
         )}
-
-        <section className="section-space" aria-labelledby="maps-title">
-          <div className="section-kicker"><span className="eyebrow">Do seu jeito</span></div>
-          <h2 id="maps-title" className="section-title mb-4">Dois mapas para<br /><em>começar por você.</em></h2>
-          <p className="muted max-w-2xl leading-7">Sem cadastro obrigatório e sem fórmula pronta. Você responde por aqui, recebe uma direção editorial na hora e decide se quer receber por email um guia prático feito a partir das suas respostas.</p>
-          <EntreluarMaps />
-        </section>
-        <WeeklyLetter source="home-mapas" />
 
         <section className="section-space">
           <div className="section-kicker"><span className="eyebrow">Temas da comunidade</span></div>
