@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const paths = [
-  { href: "/temas/pele", label: "Quero cuidar melhor da minha pele" },
+  { href: "/temas/pele-cabelo", label: "Quero cuidar melhor da minha pele" },
   { href: "/resenhas", label: "Quero entender o que realmente funciona" },
   { href: "/resenhas", label: "Quero saber o que você testou" },
   { href: "/temas/menopausa-bem-estar", label: "Estou vivendo as mudanças dos 50+" },
