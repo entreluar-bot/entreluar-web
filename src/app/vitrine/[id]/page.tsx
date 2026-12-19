@@ -1,3 +1,5 @@
+import { markAffiliateLinks } from "@/lib/affiliate";
+import AffiliateNotice from "@/app/ui/AffiliateNotice";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -58,13 +60,14 @@ export default async function ProductPost({ params }: { params: Promise<{ id: st
         <header className="p-6 md:p-12">
           <p className="eyebrow">{product.category || "Escolha da Luana"}</p>
           <h1 className="section-title my-4">{product.title}</h1>
+          <AffiliateNotice />
           <TopQuickActions title={product.title} shareUrl={shareUrl} shareText={`Achei isso aqui e lembrei de você: ${product.title}`} storeUrl={product.shopee_link} />
           {comments.length > 0 && (
             <a href="#conversation-circle-title" className="conversation-jumplink">💬 {comments.length} comentário{comments.length === 1 ? "" : "s"} — ver e participar →</a>
           )}
           {product.price && <p className="font-display text-3xl text-[var(--champagne)]">{product.price}</p>}
           <QuickSummaryCard summary={summary} />
-          <div className="prose-luxe mt-8" dangerouslySetInnerHTML={{ __html: product.description }} />
+          <div className="prose-luxe mt-8" dangerouslySetInnerHTML={{ __html: markAffiliateLinks(product.description) }} />
           <div className="mt-10 border-t border-[var(--line)] pt-8">
             <AddToRoutineButton id={product.id} title={product.title} image_url={product.image_url} />
           </div>

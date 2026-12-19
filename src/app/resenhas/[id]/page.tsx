@@ -1,3 +1,4 @@
+import { markAffiliateLinks } from "@/lib/affiliate";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -78,7 +79,7 @@ export default async function ReviewPost({ params }: { params: Promise<{ id: str
             <a href="#conversation-circle-title" className="conversation-jumplink">💬 {comments.length} comentário{comments.length === 1 ? "" : "s"} — ver e participar →</a>
           )}
           <QuickSummaryCard summary={summary} />
-          <div className="prose-luxe" dangerouslySetInnerHTML={{ __html: post.content }} />
+          <div className="prose-luxe" dangerouslySetInnerHTML={{ __html: markAffiliateLinks(post.content) }} />
           {sources.length > 0 && <section className="article-sources" aria-labelledby="article-sources-title"><p className="eyebrow">Fontes revisadas</p><h2 id="article-sources-title">O que eu consultei para te explicar</h2><ul>{sources.map((source) => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>{source.source_type ? ` · ${source.source_type}` : ""}</li>)}</ul><p className="muted text-sm">Revisado em {post.last_reviewed_at ? new Date(post.last_reviewed_at).toLocaleDateString("pt-BR") : new Date(post.created_at).toLocaleDateString("pt-BR")}.</p></section>}
           <ReactionBar journalId={post.id} initialCounts={reactions} />
           <ShareButton title={post.title} url={shareUrl} shareText={`Finalmente uma explicação que dá para entender: ${post.title}`} className="article-share-compact" />

@@ -1,3 +1,4 @@
+import AffiliateNotice from "@/app/ui/AffiliateNotice";
 import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
@@ -45,6 +46,7 @@ export default async function Vitrine() {
         <header className="page-intro page-intro--compact">
           <h1 className="section-title">Meus<br /><em>achados</em></h1>
           <p>O que merece espaço na minha bancada — indicação de amiga, nunca empurro de loja.</p>
+          <AffiliateNotice />
         </header>
         {products.length > 0 ? (
           <ProductFilters products={products} tagGroups={tagGroups} />

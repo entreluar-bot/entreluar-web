@@ -1,3 +1,4 @@
+import { markAffiliateLinks } from "@/lib/affiliate";
 import WeeklyLetter from "../../ui/WeeklyLetter";
 import Image from "next/image";
 import Link from "next/link";
@@ -72,7 +73,7 @@ export default async function BlogPost({ params }: { params: Promise<{ id: strin
           {comments.length > 0 && (
             <a href="#conversation-circle-title" className="conversation-jumplink">💬 {comments.length} comentário{comments.length === 1 ? "" : "s"} — ver e participar →</a>
           )}
-          <div className="prose-luxe" dangerouslySetInnerHTML={{ __html: post.content }} />
+          <div className="prose-luxe" dangerouslySetInnerHTML={{ __html: markAffiliateLinks(post.content) }} />
           <ReactionBar journalId={post.id} initialCounts={reactions} />
           <ShareButton title={post.title} url={shareUrl} shareText={`Li isso e achei tudo a ver com a gente: ${post.title}`} className="article-share-compact" />
 
