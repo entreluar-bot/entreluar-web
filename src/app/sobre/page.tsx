@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -6,6 +7,8 @@ const links = [
   { href: "/resenhas", label: "Ver o que eu estudo para te explicar" },
   { href: "/vitrine", label: "Conhecer meus achados" },
 ];
+
+export const metadata = pageMetadata("/sobre", "Quem eu sou", "Sou a Luana. Conto como nasceu o Entreluar e por que resolvi falar de pele madura, menopausa e autocuidado entre amigas.");
 
 export default function Sobre() {
   return <main className="site-shell"><div className="content-wrap">

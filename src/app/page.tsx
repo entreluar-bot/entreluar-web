@@ -52,6 +52,8 @@ function HomePortal({
   );
 }
 
+export const metadata = { alternates: { canonical: "/" } };
+
 export default async function Home() {
   const supabase = await createClient();
   const [

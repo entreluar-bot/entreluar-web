@@ -1,9 +1,12 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { THEME_GROUPS } from "@/lib/theme-groups";
 import type { Tag } from "@/lib/tags";
 
 export const revalidate = 0;
+
+export const metadata = pageMetadata("/temas", "Temas da comunidade", "Escolha por onde começar nossa conversa sobre pele, menopausa, relações, família e recomeços.");
 
 export default async function Temas() {
   const supabase = await createClient();

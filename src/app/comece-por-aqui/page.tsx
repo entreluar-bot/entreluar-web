@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 
 const paths = [
@@ -9,6 +10,8 @@ const paths = [
   { href: "/vitrine", label: "Quero descobrir produtos que realmente foram testados" },
   { href: "/me-ajuda-a-escolher", label: "Não sei por onde começar" },
 ];
+
+export const metadata = pageMetadata("/comece-por-aqui", "Comece por aqui", "Encontre o caminho para as conversas, resenhas e escolhas que fazem sentido para você.");
 
 export default function ComecePorAqui() {
   return (

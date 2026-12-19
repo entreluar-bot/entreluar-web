@@ -16,9 +16,6 @@ export const metadata:Metadata={
   description:"Maturidade, corpo, relações, recomeços e autocuidado possível, com ciência, humor e conversa de amiga.",
   applicationName:"Entreluar",
   manifest:"/manifest.webmanifest",
-  alternates: {
-    canonical: '/',
-  },
   openGraph: {
     title: "Entreluar | Madura. Luminosa. Sem pedir licença.",
     description: "Maturidade, corpo, relações, recomeços e autocuidado possível, com ciência, humor e conversa de amiga.",

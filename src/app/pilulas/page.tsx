@@ -1,9 +1,12 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import QuoteShareButton from "../ui/QuoteShareButton";
 import type { Quote } from "../types";
 
 export const revalidate = 0;
+
+export const metadata = pageMetadata("/pilulas", "Pílulas para os dias reais", "Escrevo frases curtas para você respirar, rir e compartilhar com as amigas.");
 
 export default async function Pilulas() {
   const supabase = await createClient();

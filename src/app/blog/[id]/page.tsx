@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { absoluteUrl, plainTextFromHtml, siteUrl } from "@/lib/share-metadata";
+import { contentMetadata } from "@/lib/seo";
+import { siteUrl } from "@/lib/share-metadata";
 import { getActivePollForJournal } from "@/lib/poll";
 import { getReactionsForJournal } from "@/lib/reactions";
 import ConversationCircle from "../../ui/ConversationCircle";
@@ -28,28 +29,7 @@ export async function generateMetadata({ params }: BlogPostProps): Promise<Metad
   const { id } = await params;
   const post = await getPost(id);
   if (!post) return {};
-  const url = `${siteUrl}/blog/${id}`;
-  const description = plainTextFromHtml(post.content, 170) || "Papo de Mulher na Entreluar, com maturidade, autocuidado e conversa de amiga.";
-  const image = absoluteUrl(post.image_url);
-
-  return {
-    title: post.title,
-    description,
-    alternates: { canonical: `/blog/${id}` },
-    openGraph: {
-      title: post.title,
-      description,
-      url,
-      type: "article",
-      images: [{ url: image, alt: post.title }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: post.title,
-      description,
-      images: [image],
-    },
-  };
+  return contentMetadata("/blog/" + id, post);
 }
 
 export default async function BlogPost({ params }: { params: Promise<{ id: string }> }) {

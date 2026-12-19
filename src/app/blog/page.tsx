@@ -1,9 +1,12 @@
+import { pageMetadata } from "@/lib/seo";
 import { createClient } from "@/utils/supabase/server";
 import BlogFilters from "./BlogFilters";
 import type { JournalPost } from "../types";
 import type { Tag } from "@/lib/tags";
 
 export const revalidate = 0;
+
+export const metadata = pageMetadata("/blog", "Papo de Mulher Madura", "Na minha roda, falo de menopausa, amor, família e recomeços depois dos 50. Puxa uma cadeira e vem dividir a sua história.");
 
 export default async function Blog() {
   const supabase = await createClient();

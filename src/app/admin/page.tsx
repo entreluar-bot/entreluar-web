@@ -1555,6 +1555,7 @@ export default function AdminDashboard() {
       if (editingItem.type === "product") {
         const { error } = await supabase.from("products").update({
           title: editingItem.title,
+          seo_description: editingItem.seo_description?.trim() || null,
           description: editingItem.content,
           category: editingItem.category,
           is_featured: Boolean(editingItem.is_featured),
@@ -1568,7 +1569,8 @@ export default function AdminDashboard() {
         await clearOtherHighlights(supabase, "products", editingItem.id, ["is_featured", "is_most_purchased", "is_most_viewed", "is_new"].filter((flag) => Boolean((editingItem as Record<string, unknown>)[flag])));
       } else {
         const { error } = await supabase.from("journal").update({ 
-          title: editingItem.title, 
+          title: editingItem.title,
+          seo_description: editingItem.seo_description?.trim() || null, 
           content: editingItem.content, 
           category: editingItem.category,
           papo_filter: editingItem.category === "Estudei para te explicar" ? null : (editingItem.papo_filter || "Confissões da maturidade"),
@@ -2331,6 +2333,9 @@ export default function AdminDashboard() {
                     <h3 className="text-xl text-[var(--color-gold)] mb-4 font-serif">
                       Editando {editingItem.type === "product" ? "Produto da Vitrine" : "Artigo do Diário"}
                     </h3>
+                    <label className="mb-4 block text-sm">Descrição para o Google (até 155 caracteres)
+                      <textarea maxLength={155} rows={2} className="mt-2 w-full" placeholder="Se ficar em branco, uso o resumo disponível." value={editingItem.seo_description || ""} onChange={e => setEditingItem({ ...editingItem, seo_description: e.target.value })} />
+                    </label>
                     <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_12rem_11rem]">
                       <input type="text" value={editingItem.title} onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })} className="flex-1 bg-transparent border-b border-[var(--color-wine-light)] py-2 text-[var(--color-gold)] font-bold focus:outline-none" />
                       <select value={editingItem.category || ""} onChange={(e) => setEditingItem({ ...editingItem, category: e.target.value })} className="w-full bg-[var(--color-wine-dark)] border border-[var(--color-wine-light)] rounded px-2 py-2 text-[var(--color-gold-light)] text-sm">
@@ -2585,7 +2590,7 @@ export default function AdminDashboard() {
                             </div>
                           </div>
                           <div className="flex gap-2">
-                            <button onClick={() => startEditingItem({ type: "product", id: p.id, title: p.title, content: p.description, category: p.category || "SkinCare", created_at: toDateInputValue(p.created_at), is_featured: Boolean(p.is_featured), is_most_purchased: Boolean(p.is_most_purchased), is_most_viewed: Boolean(p.is_most_viewed), is_new: Boolean(p.is_new), companionJournalId: p.companion_journal_id }, "product")} className="text-xs bg-[var(--color-wine-light)] text-[var(--color-gold)] px-3 py-1 rounded">Editar</button>
+                            <button onClick={() => startEditingItem({ type: "product", id: p.id, seo_description: p.seo_description, title: p.title, content: p.description, category: p.category || "SkinCare", created_at: toDateInputValue(p.created_at), is_featured: Boolean(p.is_featured), is_most_purchased: Boolean(p.is_most_purchased), is_most_viewed: Boolean(p.is_most_viewed), is_new: Boolean(p.is_new), companionJournalId: p.companion_journal_id }, "product")} className="text-xs bg-[var(--color-wine-light)] text-[var(--color-gold)] px-3 py-1 rounded">Editar</button>
                             <button onClick={() => handleDeleteProduct(p.id)} className="text-xs bg-red-900 text-white px-3 py-1 rounded">Deletar</button>
                           </div>
                         </div>
@@ -2608,7 +2613,7 @@ export default function AdminDashboard() {
                             </div>
                           </div>
                           <div className="flex gap-2">
-                            <button onClick={() => startEditingItem({ type: "journal", id: j.id, title: j.title, content: j.content, category: j.category || "Geral", papo_filter: j.papo_filter || "Confissões da maturidade", created_at: toDateInputValue(j.created_at), is_featured: Boolean(j.is_featured), is_most_viewed: Boolean(j.is_most_viewed), is_new: Boolean(j.is_new) }, "journal")} className="text-xs bg-[var(--color-wine-light)] text-[var(--color-gold)] px-3 py-1 rounded">Editar</button>
+                            <button onClick={() => startEditingItem({ type: "journal", id: j.id, seo_description: j.seo_description, title: j.title, content: j.content, category: j.category || "Geral", papo_filter: j.papo_filter || "Confissões da maturidade", created_at: toDateInputValue(j.created_at), is_featured: Boolean(j.is_featured), is_most_viewed: Boolean(j.is_most_viewed), is_new: Boolean(j.is_new) }, "journal")} className="text-xs bg-[var(--color-wine-light)] text-[var(--color-gold)] px-3 py-1 rounded">Editar</button>
                             <button onClick={() => handleDeleteJournal(j.id)} className="text-xs bg-red-900 text-white px-3 py-1 rounded">Deletar</button>
                             <button onClick={() => handleGenerateSocialProof(j.id, j.category || 'Geral', j.title, j.content)} disabled={socialProofLoading[j.id]} className={`text-xs px-3 py-1 rounded font-bold uppercase ${socialProofLoading[j.id] ? 'bg-transparent text-[var(--color-gold-light)] opacity-50' : 'bg-[#e2c1c6] text-[#2b151b] hover:bg-white'}`}>{socialProofLoading[j.id] ? 'Gerando...' : '✨ Gerar Prova Social'}</button>
                           </div>
@@ -2631,7 +2636,7 @@ export default function AdminDashboard() {
                             </div>
                           </div>
                           <div className="flex gap-2">
-                            <button onClick={() => startEditingItem({ type: "journal", id: j.id, title: j.title, content: j.content, category: j.category || "Geral", papo_filter: j.papo_filter || "", created_at: toDateInputValue(j.created_at), is_featured: Boolean(j.is_featured), is_most_viewed: Boolean(j.is_most_viewed), is_new: Boolean(j.is_new) }, "journal")} className="text-xs bg-[var(--color-wine-light)] text-[var(--color-gold)] px-3 py-1 rounded">Editar</button>
+                            <button onClick={() => startEditingItem({ type: "journal", id: j.id, seo_description: j.seo_description, title: j.title, content: j.content, category: j.category || "Geral", papo_filter: j.papo_filter || "", created_at: toDateInputValue(j.created_at), is_featured: Boolean(j.is_featured), is_most_viewed: Boolean(j.is_most_viewed), is_new: Boolean(j.is_new) }, "journal")} className="text-xs bg-[var(--color-wine-light)] text-[var(--color-gold)] px-3 py-1 rounded">Editar</button>
                             <button onClick={() => handleDeleteJournal(j.id)} className="text-xs bg-red-900 text-white px-3 py-1 rounded">Deletar</button>
                             <button onClick={() => handleGenerateSocialProof(j.id, j.category || 'Geral', j.title, j.content)} disabled={socialProofLoading[j.id]} className={`text-xs px-3 py-1 rounded font-bold uppercase ${socialProofLoading[j.id] ? 'bg-transparent text-[var(--color-gold-light)] opacity-50' : 'bg-[#e2c1c6] text-[#2b151b] hover:bg-white'}`}>{socialProofLoading[j.id] ? 'Gerando...' : '✨ Gerar Prova Social'}</button>
                           </div>

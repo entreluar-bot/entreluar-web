@@ -1,9 +1,12 @@
+import { pageMetadata } from "@/lib/seo";
 import { createClient } from "@/utils/supabase/server";
 import type { JournalPost, Product } from "../types";
 import type { Tag } from "@/lib/tags";
 import ReviewFilters from "./ReviewFilters";
 
 export const revalidate = 0;
+
+export const metadata = pageMetadata("/resenhas", "Estudei para te explicar", "Eu pesquiso os ativos e as promessas dos produtos de beleza e divido o que descobri sobre os cuidados com a pele madura.");
 
 export default async function Resenhas() {
   const supabase = await createClient();

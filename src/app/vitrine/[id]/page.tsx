@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { absoluteUrl, plainTextFromHtml, siteUrl } from "@/lib/share-metadata";
+import { contentMetadata } from "@/lib/seo";
+import { siteUrl } from "@/lib/share-metadata";
 import type { ContentSummary } from "@/lib/summary";
 import TopQuickActions from "../../ui/TopQuickActions";
 import QuickSummaryCard from "../../ui/QuickSummaryCard";
@@ -26,28 +27,7 @@ export async function generateMetadata({ params }: ProductPostProps): Promise<Me
   const { id } = await params;
   const product = await getProduct(id);
   if (!product) return {};
-  const url = `${siteUrl}/vitrine/${id}`;
-  const description = plainTextFromHtml(product.description, 170) || "Achado honesto da Vitrine Entreluar, com opinião simples e conversa de amiga.";
-  const image = absoluteUrl(product.image_url);
-
-  return {
-    title: product.title,
-    description,
-    alternates: { canonical: `/vitrine/${id}` },
-    openGraph: {
-      title: product.title,
-      description,
-      url,
-      type: "article",
-      images: [{ url: image, alt: product.title }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: product.title,
-      description,
-      images: [image],
-    },
-  };
+  return contentMetadata("/vitrine/" + id, product);
 }
 
 export default async function ProductPost({ params }: { params: Promise<{ id: string }> }) {

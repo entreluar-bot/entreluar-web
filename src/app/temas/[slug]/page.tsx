@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { PAPO_DE_MULHER_CATEGORIES, THEME_GROUPS } from "@/lib/theme-groups";
@@ -8,6 +9,13 @@ import ThemeGroupFilters, { type ThemeItem } from "./ThemeGroupFilters";
 export const revalidate = 0;
 
 type ContentTagLink = { tag_id: string; content_type: "journal" | "product"; content_id: string };
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const group = THEME_GROUPS.find(item => item.slug === slug);
+  if (!group) notFound();
+  return pageMetadata("/temas/" + slug, group.label, group.subtitle);
+}
 
 export default async function ThemeGroupPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

@@ -1,8 +1,11 @@
+import { pageMetadata } from "@/lib/seo";
 import { createClient } from "@/utils/supabase/server";
 import type { Tag } from "@/lib/tags";
 import QuizWizard from "./QuizWizard";
 
 export const revalidate = 0;
+
+export const metadata = pageMetadata("/me-ajuda-a-escolher", "Me ajuda a escolher", "Responda às perguntas e descubra quais achados e leituras combinam com o que você procura.");
 
 export default async function MeAjudaAEscolher() {
   const supabase = await createClient();

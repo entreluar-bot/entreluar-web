@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { absoluteUrl, plainTextFromHtml, siteUrl } from "@/lib/share-metadata";
+import { contentMetadata } from "@/lib/seo";
+import { siteUrl } from "@/lib/share-metadata";
 import type { ContentSummary } from "@/lib/summary";
 import { getActivePollForJournal } from "@/lib/poll";
 import { getReactionsForJournal } from "@/lib/reactions";
@@ -31,28 +32,7 @@ export async function generateMetadata({ params }: ReviewPostProps): Promise<Met
   const { id } = await params;
   const post = await getReviewPost(id);
   if (!post) return {};
-  const url = `${siteUrl}/resenhas/${id}`;
-  const description = plainTextFromHtml(post.content, 170) || "Estudei para te explicar sem complicar: ativos, promessas e verdades para a vida real.";
-  const image = absoluteUrl(post.image_url);
-
-  return {
-    title: post.title,
-    description,
-    alternates: { canonical: `/resenhas/${id}` },
-    openGraph: {
-      title: post.title,
-      description,
-      url,
-      type: "article",
-      images: [{ url: image, alt: post.title }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: post.title,
-      description,
-      images: [image],
-    },
-  };
+  return contentMetadata("/resenhas/" + id, post);
 }
 
 export default async function ReviewPost({ params }: { params: Promise<{ id: string }> }) {

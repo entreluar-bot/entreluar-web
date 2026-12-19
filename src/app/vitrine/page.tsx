@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import type { Product } from "../types";
@@ -5,6 +6,8 @@ import type { Tag } from "@/lib/tags";
 import ProductFilters from "./ProductFilters";
 
 export const revalidate = 0;
+
+export const metadata = pageMetadata("/vitrine", "Meus achados honestos", "Abro minha bancada e conto o que usei, o que aprovei e o que vale considerar antes de comprar para a sua rotina.");
 
 export default async function Vitrine() {
   const supabase = await createClient();
