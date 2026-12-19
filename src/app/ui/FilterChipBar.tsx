@@ -16,7 +16,7 @@ export default function FilterChipBar({
   compact?: boolean;
 }) {
   return (
-    <div className={`-mx-5 overflow-x-auto px-5 pb-3 [scrollbar-width:none] md:mx-0 md:px-0 ${compact ? "mt-4" : "mt-8"}`} aria-label={ariaLabel}>
+    <div className={`-mx-[18px] overflow-x-auto px-[18px] pb-3 [scrollbar-width:none] md:mx-0 md:px-0 ${compact ? "mt-4" : "mt-8"}`} aria-label={ariaLabel}>
       <div className="flex min-w-max gap-2" role="group">
         {options.map((option) => {
           const active = option.key === activeKey;

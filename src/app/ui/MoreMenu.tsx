@@ -39,6 +39,7 @@ export default function MoreMenu({ variant }: { variant: "desktop" | "mobile" })
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
+        className="min-w-8"
         aria-controls="more-menu-panel"
         data-active={isActive}
       >

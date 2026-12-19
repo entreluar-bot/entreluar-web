@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { markAffiliateLinks } from "@/lib/affiliate";
 import WeeklyLetter from "../../ui/WeeklyLetter";
 import Image from "next/image";
@@ -21,39 +22,38 @@ export const revalidate = 0;
 
 type BlogPostProps = { params: Promise<{ id: string }> };
 
-async function getPost(id: string) {
+const getPost = cache(async (slug: string) => {
   const supabase = await createClient();
-  const { data } = await supabase.from("journal").select("*").eq("id", id).single();
-  return data as JournalPost | null;
-}
+  const { data, error } = await supabase.from("journal").select("*").eq("slug", slug).maybeSingle();
+  if (error) throw error;
+  if (!data || data.category === "Estudei para te explicar") notFound();
+  return data as JournalPost;
+});
 
 export async function generateMetadata({ params }: BlogPostProps): Promise<Metadata> {
   const { id } = await params;
   const post = await getPost(id);
-  if (!post) return {};
   return contentMetadata("/blog/" + id, post);
 }
 
 export default async function BlogPost({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+  const post = await getPost((await params).id);
+  const id = post.id;
   const supabase = await createClient();
-  const [{ data }, commentRows, poll, reactions] = await Promise.all([
-    supabase.from("journal").select("*").eq("id", id).single(),
+  const [commentRows, poll, reactions] = await Promise.all([
     getApprovedComments(supabase, "journal_id", id),
     getActivePollForJournal(supabase, id),
     getReactionsForJournal(supabase, id),
   ]);
 
-  if (!data) notFound();
-  const post = data as JournalPost;
   const comments = (commentRows || []) as JournalComment[];
-  const shareUrl = `${siteUrl}/blog/${post.id}`;
+  const shareUrl = `${siteUrl}/blog/${post.slug}`;
 
   const [{ data: nextRows }, { data: prevRows }] = await Promise.all([
-    supabase.from("journal").select("id,title").eq("editorial_pillar", "papo").lt("created_at", post.created_at).order("created_at", { ascending: false }).limit(1),
-    supabase.from("journal").select("id,title").eq("editorial_pillar", "papo").gt("created_at", post.created_at).order("created_at", { ascending: true }).limit(1),
+    supabase.from("journal").select("id,title,slug").eq("editorial_pillar", "papo").lt("created_at", post.created_at).order("created_at", { ascending: false }).limit(1),
+    supabase.from("journal").select("id,title,slug").eq("editorial_pillar", "papo").gt("created_at", post.created_at).order("created_at", { ascending: true }).limit(1),
   ]);
-  const nextPost = ((nextRows || [])[0] || (prevRows || [])[0]) as Pick<JournalPost, "id" | "title"> | undefined;
+  const nextPost = ((nextRows || [])[0] || (prevRows || [])[0]) as Pick<JournalPost, "slug" | "id" | "title"> | undefined;
 
   return (
     <main className="site-shell">
@@ -82,7 +82,7 @@ export default async function BlogPost({ params }: { params: Promise<{ id: strin
           <WeeklyLetter source="blog-post" />
           <ConversationCircle postId={post.id} postTitle={post.title} postCreatedAt={post.created_at} comments={comments} question={post.reader_question} contentType="journal" variant="journal" />
 
-          {nextPost && <section className="next-reading" aria-label="A próxima conversa"><p className="eyebrow">A próxima conversa</p><Link href={`/blog/${nextPost.id}`} className="luxe-card mt-3 block p-6"><p className="font-display text-2xl leading-tight text-[var(--champagne-pale)]">{nextPost.title}</p><span className="mt-4 inline-flex text-xs font-bold uppercase tracking-[.14em] text-[var(--champagne)]">Continuar na roda →</span></Link></section>}
+          {nextPost && <section className="next-reading" aria-label="A próxima conversa"><p className="eyebrow">A próxima conversa</p><Link href={`/blog/${nextPost.slug}`} className="luxe-card mt-3 block p-6"><p className="font-display text-2xl leading-tight text-[var(--champagne-pale)]">{nextPost.title}</p><span className="mt-4 inline-flex text-xs font-bold uppercase tracking-[.14em] text-[var(--champagne)]">Continuar na roda →</span></Link></section>}
         </header>
       </article>
     </main>

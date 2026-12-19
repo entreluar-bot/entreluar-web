@@ -27,7 +27,7 @@ export default async function Pilulas() {
               <article key={q.id} id={`quote-${q.id}`} className="luxe-card mb-5 break-inside-avoid p-7">
                 <span className="font-display text-6xl leading-none text-[var(--champagne)]">“</span>
                 <p className="font-display -mt-3 text-2xl italic leading-9"><Link href={"/pilulas/" + q.id}>{q.quote}</Link></p>
-                <QuoteShareButton quote={q.quote} className="mt-6" />
+                <QuoteShareButton id={q.id} quote={q.quote} className="mt-6" />
                 <div className="mt-6 flex items-center justify-between border-t border-[var(--line)] pt-4">
                   <span className="text-[10px] uppercase tracking-widest text-[var(--muted)]">{new Date(q.created_at).toLocaleDateString("pt-BR")}</span>
                   <span className="eyebrow">Luana ☾</span>

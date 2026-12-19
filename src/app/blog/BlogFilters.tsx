@@ -46,7 +46,7 @@ function FeaturedJournal({ post }: { post: JournalPost }) {
   return (
     <article className="featured-card luxe-card">
       {post.image_url && (
-        <Link href={`/blog/${post.id}`} className="featured-card__media">
+        <Link href={`/blog/${post.slug}`} className="featured-card__media">
           <Image src={post.image_url} alt={post.title} fill sizes="(max-width:760px) 100vw,46vw" className="object-cover transition duration-700 hover:scale-105" unoptimized />
         </Link>
       )}
@@ -54,7 +54,7 @@ function FeaturedJournal({ post }: { post: JournalPost }) {
         <p className="eyebrow">{post.category || "Papo de Mulher"} • {new Date(post.created_at).toLocaleDateString("pt-BR")}</p>
         <h2 className="font-display mt-3 text-4xl leading-none text-[var(--champagne-pale)]">{post.title}</h2>
         <p className="muted my-4 text-sm leading-7">{copy}{post.content.length > 170 ? "…" : ""}</p>
-        <Link href={`/blog/${post.id}`} className="ghost-button">Continuar lendo →</Link>
+        <Link href={`/blog/${post.slug}`} className="ghost-button">Continuar lendo →</Link>
       </div>
     </article>
   );
@@ -92,7 +92,7 @@ export default function BlogFilters({ posts, tagGroups = [] }: { posts: TaggedPo
             title: item.title,
             image_url: item.image_url,
             excerpt: `${item.content.replace(/<[^>]+>/g, "").slice(0, 170)}${item.content.length > 170 ? "…" : ""}`,
-            href: `/blog/${item.id}`,
+            href: `/blog/${item.slug}`,
             eyebrow: item.category || "Papo de Mulher",
             cta: "Continuar lendo →",
           },
@@ -143,7 +143,7 @@ export default function BlogFilters({ posts, tagGroups = [] }: { posts: TaggedPo
               </div>
               <NewsletterSignup source="blog-lista" />
             </section>
-            <LoadMoreGrid total={filteredPosts.length} noun="papos" items={remainingPosts.map((post) => <JournalCard key={post.id} post={post} href={`/blog/${post.id}`} />)} />
+            <LoadMoreGrid total={filteredPosts.length} noun="papos" items={remainingPosts.map((post) => <JournalCard key={post.id} post={post} href={`/blog/${post.slug}`} />)} />
           </>
         ) : (
           <div className="empty-state">

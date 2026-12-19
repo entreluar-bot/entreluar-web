@@ -61,7 +61,9 @@ export default function SearchBar() {
   return (
     <>
       <button type="button" className="newsletter-trigger" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
-        <span aria-hidden="true">⌕</span>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+        </svg>
         <span className="newsletter-trigger__full">Buscar</span>
         <span className="newsletter-trigger__short">Buscar</span>
       </button>
@@ -114,7 +116,7 @@ export default function SearchBar() {
                 <div className="search-group">
                   <p className="eyebrow">Papo de Mulher</p>
                   {results.papo.map((post) => (
-                    <Link key={post.id} href={`/blog/${post.id}`} className="search-result-row" onClick={close}>
+                    <Link key={post.id} href={`/blog/${post.slug}`} className="search-result-row" onClick={close}>
                       <strong>{post.title}</strong>
                       <span>{stripHtml(post.content).slice(0, 90)}…</span>
                     </Link>
@@ -138,7 +140,7 @@ export default function SearchBar() {
                 <div className="search-group">
                   <p className="eyebrow">Pílulas</p>
                   {results.pilulas.map((quote) => (
-                    <Link key={quote.id} href="/pilulas" className="search-result-row" onClick={close}>
+                    <Link key={quote.id} href={"/pilulas/" + quote.id} className="search-result-row" onClick={close}>
                       <span>“{quote.quote.slice(0, 110)}{quote.quote.length > 110 ? "…" : ""}”</span>
                     </Link>
                   ))}

@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { PAPO_DE_MULHER_CATEGORIES, THEME_GROUPS } from "@/lib/theme-groups";
 
 export const dynamic = "force-dynamic";
-type Row = { id: string; updated_at?: string; last_reviewed_at?: string; category?: string };
+type Row = { id: string; slug?: string; updated_at?: string; created_at?: string; last_reviewed_at?: string; category?: string };
 type Link = { content_id: string; tag_id: string; created_at: string };
 const base = "https://entreluar.com.br";
 
@@ -25,9 +25,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
   const [journal, products, quotes, drops, summaries, tags, links] = await Promise.all([
-    rows<Row>("journal", "id,category,last_reviewed_at,updated_at"),
-    rows<Row>("products", "id,updated_at"), rows<Row>("quotes", "id,updated_at"),
-    rows<Row>("drops", "id,updated_at"),
+    rows<Row>("journal", "id,slug,category,last_reviewed_at,created_at,updated_at"),
+    rows<Row>("products", "id,created_at,updated_at"), rows<Row>("quotes", "id,created_at,updated_at"),
+    rows<Row>("drops", "id,created_at,updated_at"),
     rows<{content_id:string; updated_at:string}>("content_summaries", "id,content_id,updated_at"),
     rows<{id:string; slug:string}>("tags", "id,slug"),
     rows<Link>("content_tags", "id,content_id,tag_id,created_at"),
@@ -37,17 +37,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     result.push({ url: base + path, ...(date && { lastModified: date }) });
   }
   const summaryDates = new Map(summaries.map(s => [s.content_id, s.updated_at]));
-  const modified = (r: Row) => latest(r.updated_at, r.last_reviewed_at, summaryDates.get(r.id))?.toISOString();
+  // A publicação é a primeira alteração comprovada. Edições e resumos têm precedência pela data.
+  const modified = (r: Row) => latest(r.updated_at, r.created_at, r.last_reviewed_at, summaryDates.get(r.id))?.toISOString();
   const review = (r: Row) => r.category === "Estudei para te explicar";
   const posts = journal.filter(r => !review(r));
   const reviews = journal.filter(review);
   for (const [path, items] of Object.entries({blog: posts, resenhas: reviews, vitrine: products, pilulas: quotes, drops})) {
     add("/" + path, latest(...items.map(modified)));
-    if (path !== "drops") for (const row of items) add("/" + path + "/" + row.id, latest(modified(row)));
+    if (path === "drops") continue;
+    for (const row of items) {
+      const key = path === "blog" ? row.slug : row.id;
+      if (!key) throw new Error("Post sem endereço: " + row.id);
+      add("/" + path + "/" + key, latest(modified(row)));
+    }
   }
   add("/", latest(...[...journal, ...products, ...quotes].map(modified)));
-  add("/sobre", new Date("2026-11-10"));
-  for (const path of ["/comece-por-aqui", "/me-ajuda-a-escolher", "/minha-rotina"]) add(path);
+  // Revisão das páginas estáticas e dos metadados nesta entrega (Git).
+  for (const path of ["/sobre", "/comece-por-aqui", "/me-ajuda-a-escolher", "/minha-rotina"]) {
+    add(path, new Date("2026-12-19"));
+  }
   add("/temas", latest(...links.map(l => l.created_at)));
   for (const group of THEME_GROUPS) {
     const ids = new Set(tags.filter(t => group.tagSlugs.includes(t.slug)).map(t => t.id));

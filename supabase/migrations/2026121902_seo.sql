@@ -1,4 +1,7 @@
 begin;
+-- O editor atual envia estas colunas mesmo nas bases sem a migração de busca de novembro.
+alter table public.journal add column if not exists search_keywords text[] not null default '{}';
+alter table public.products add column if not exists search_keywords text[] not null default '{}';
 alter table public.journal add column if not exists seo_description varchar(155);
 alter table public.products add column if not exists seo_description varchar(155);
 -- As resenhas e os produtos já possuem resumos em content_summaries.

@@ -20,6 +20,11 @@ for (const viewport of mobileViewports) {
     const portraitBox = await page.locator(".hero-portrait").boundingBox();
     const bottomNavBox = await page.getByRole("navigation", { name: "Navegação rápida" }).boundingBox();
 
+    for (const action of await page.locator(".header-actions .newsletter-trigger").all()) {
+      const box = await action.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+    }
     expect(navigationBox).not.toBeNull();
     expect(portraitBox).not.toBeNull();
     expect(bottomNavBox).not.toBeNull();

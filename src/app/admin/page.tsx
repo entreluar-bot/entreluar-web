@@ -1570,7 +1570,7 @@ export default function AdminDashboard() {
       } else {
         const { error } = await supabase.from("journal").update({ 
           title: editingItem.title,
-          seo_description: editingItem.seo_description?.trim() || null, 
+          seo_description: editingItem.seo_description?.trim() || null,
           content: editingItem.content, 
           category: editingItem.category,
           papo_filter: editingItem.category === "Estudei para te explicar" ? null : (editingItem.papo_filter || "Confissões da maturidade"),
@@ -1670,8 +1670,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.53</p>
-                <p>Atualizado em 03/12/2026 às 21:10</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.54</p>
+                <p>Atualizado em 19/12/2026 às 12:13</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />

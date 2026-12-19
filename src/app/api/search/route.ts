@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   const [{ data: journalRows }, { data: productRows }, { data: quoteRows }, { data: matchedTags }] = await Promise.all([
     supabase
       .from("journal")
-      .select("id,title,content,image_url,category,created_at")
+      .select("id,slug,title,content,image_url,category,created_at")
       .or(`title.ilike.${term},content.ilike.${term}`)
       .order("created_at", { ascending: false })
       .limit(24),
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
   // A busca continua funcionando durante a janela entre o deploy do código e
   // a execução da migration que cria search_keywords.
   const [{ data: keywordJournals }, { data: keywordProducts }] = await Promise.all([
-    supabase.from("journal").select("id,title,content,image_url,category,created_at").contains("search_keywords", [q.toLowerCase()]).limit(24),
+    supabase.from("journal").select("id,slug,title,content,image_url,category,created_at").contains("search_keywords", [q.toLowerCase()]).limit(24),
     supabase.from("products").select("id,title,description,image_url,price,category,shopee_link,created_at").contains("search_keywords", [q.toLowerCase()]).limit(12),
   ]);
 
@@ -49,7 +49,7 @@ export async function GET(req: Request) {
   const journalTagIds = (links || []).filter((link) => link.content_type === "journal").map((link) => link.content_id);
   const productTagIds = (links || []).filter((link) => link.content_type === "product").map((link) => link.content_id);
   const [{ data: taggedJournals }, { data: taggedProducts }] = await Promise.all([
-    journalTagIds.length ? supabase.from("journal").select("id,title,content,image_url,category,created_at").in("id", journalTagIds).limit(24) : Promise.resolve({ data: [] }),
+    journalTagIds.length ? supabase.from("journal").select("id,slug,title,content,image_url,category,created_at").in("id", journalTagIds).limit(24) : Promise.resolve({ data: [] }),
     productTagIds.length ? supabase.from("products").select("id,title,description,image_url,price,category,shopee_link,created_at").in("id", productTagIds).limit(12) : Promise.resolve({ data: [] }),
   ]);
 

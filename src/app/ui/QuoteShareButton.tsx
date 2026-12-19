@@ -5,12 +5,11 @@ import { STORY_WIDTH as WIDTH, STORY_HEIGHT as HEIGHT, getCanvasContext, wrapTex
 
 type QuoteShareButtonProps = {
   quote: string;
+  id?: string;
   className?: string;
 };
 
 const FILE_NAME = "pilula-entreluar.png";
-const SHARE_URL = "https://www.entreluar.com.br";
-const SHARE_TEXT = `Quer ver mais? Acesse: ${SHARE_URL}`;
 
 function findQuoteLayout(context: CanvasRenderingContext2D, quote: string) {
   const maxWidth = 780;
@@ -68,7 +67,8 @@ async function createQuoteImage(quote: string) {
   return canvasToFile(canvas, FILE_NAME);
 }
 
-export default function QuoteShareButton({ quote, className = "" }: QuoteShareButtonProps) {
+export default function QuoteShareButton({ quote, id, className = "" }: QuoteShareButtonProps) {
+  const SHARE_TEXT = "Quer ver mais? Acesse: https://entreluar.com.br/pilulas" + (id ? "/" + id : "");
   const [message, setMessage] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
 

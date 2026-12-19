@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { cache } from "react";
 import { notFound } from "next/navigation";
@@ -15,7 +16,7 @@ const getQuote = cache(async (id: string) => {
 export async function generateMetadata({ params }: Props) {
   const { id } = await params;
   const { quote } = await getQuote(id);
-  return { title: quote.slice(0, 65), description: quote, alternates: { canonical: "/pilulas/" + id } };
+  return pageMetadata("/pilulas/" + id, quote, quote);
 }
 
 export default async function Pilula({ params }: Props) {
@@ -26,7 +27,7 @@ export default async function Pilula({ params }: Props) {
       <Link className="eyebrow" href={"/pilulas#quote-" + id}>← Todas as pílulas</Link>
       <h1 className="font-display my-8 text-4xl italic">“{quote}”</h1>
       <p className="muted mb-5">Luana ☾ · {new Date(created_at).toLocaleDateString("pt-BR")}</p>
-      <QuoteShareButton quote={quote} />
+      <QuoteShareButton id={id} quote={quote} />
     </article>
   </main>;
 }

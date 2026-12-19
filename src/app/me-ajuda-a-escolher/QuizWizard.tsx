@@ -106,7 +106,7 @@ export default function QuizWizard({ concernTags }: { concernTags: ConcernTag[] 
           <div className="section-space">
             <p className="eyebrow mb-4">Para entender</p>
             {result?.papo.length ? (
-              <div className="editorial-grid">{result.papo.map((post) => <JournalCard key={post.id} post={post} href={`/blog/${post.id}`} />)}</div>
+              <div className="editorial-grid">{result.papo.map((post) => <JournalCard key={post.id} post={post} href={`/blog/${post.slug}`} />)}</div>
             ) : (
               <div className="empty-state">Ainda não tenho papo marcado com esse tema. <Link href="/temas" className="underline">Explorar por tema →</Link></div>
             )}

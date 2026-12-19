@@ -43,7 +43,6 @@ function HomePortal({
     <Link
       href={href}
       className={`home-portal${primary ? " home-portal--primary" : ""}${imageUrl ? " home-portal--image" : ""}`}
-      aria-label={`${title}: ${subtitle}${isNew ? ". Há conteúdo novo" : ""}`}
     >
       {imageUrl && <Image src={imageUrl} alt="" fill sizes="(max-width: 760px) 100vw, 520px" className="home-portal__image" unoptimized />}
       <span className="home-portal__shade" aria-hidden="true" />
@@ -70,7 +69,7 @@ export default async function Home() {
     supabase.from("quotes").select("*").order("created_at", { ascending: true }),
     supabase.from("journal").select("*").eq("editorial_pillar", "papo").lte("created_at", new Date(now).toISOString()).order("created_at", { ascending: false }).limit(3),
     supabase.from("journal").select("id,title,image_url,created_at").eq("category", "Estudei para te explicar").lte("created_at", new Date(now).toISOString()).order("created_at", { ascending: false }).limit(1),
-    supabase.from("journal_comments").select("id,journal_id,reader_name,hide_reader_name,body,created_at,journal:journal_id(title,category)").eq("status", "approved").not("journal_id", "is", null).lte("created_at", new Date(now).toISOString()).order("created_at", { ascending: false }).limit(3),
+    supabase.from("journal_comments").select("id,journal_id,reader_name,hide_reader_name,body,created_at,journal:journal_id(title,category,slug)").eq("status", "approved").not("journal_id", "is", null).lte("created_at", new Date(now).toISOString()).order("created_at", { ascending: false }).limit(3),
   ]);
 
   const products = (productRows || []) as Product[];
@@ -80,7 +79,7 @@ export default async function Home() {
   const newPapo = isRecent(posts[0]?.created_at, now) ? posts[0] : null;
   const review = (newReviewRows as JournalPost[] | null)?.[0];
   const newReview = isRecent(review?.created_at, now) ? review : null;
-  const conversations = (conversationRows || []) as Array<{ id: string; journal_id?: string | null; reader_name?: string | null; hide_reader_name?: boolean; body: string; journal?: { title?: string | null; category?: string | null } | { title?: string | null; category?: string | null }[] | null }>;
+  const conversations = (conversationRows || []) as Array<{ id: string; journal_id?: string | null; reader_name?: string | null; hide_reader_name?: boolean; body: string; journal?: { slug?: string | null; title?: string | null; category?: string | null } | { slug?: string | null; title?: string | null; category?: string | null }[] | null }>;
   const featuredConversation = posts[0] || null;
   const quote = getDailyQuote(quotes);
   const dailyQuoteText = quote?.quote || "A maturidade não apaga o nosso brilho — ela finalmente ensina onde acender a luz.";
@@ -95,7 +94,7 @@ export default async function Home() {
             <h1 className="display-title">Madura.<br /><em>Luminosa.</em><br />Sem pedir licença.</h1>
             <p className="hero-intro">Eu puxo a cadeira para falar de menopausa, corpo, recomeços, desejos, família e liberdade. Estudo o que importa, troco ideias de verdade e só depois conto o que merece lugar na bancada.</p>
             <nav className="home-portals" aria-label="Escolha por onde começar">
-              <HomePortal href={newPapo ? `/blog/${newPapo.id}` : "/blog"} title="Papo de Mulher" subtitle="A nossa roda sem manual" isNew={Boolean(newPapo)} primary imageUrl={newPapo?.image_url || null} />
+              <HomePortal href={newPapo ? `/blog/${newPapo.slug}` : "/blog"} title="Papo de Mulher" subtitle="A nossa roda sem manual" isNew={Boolean(newPapo)} primary imageUrl={newPapo?.image_url || null} />
               <HomePortal href={newReview ? `/resenhas/${newReview.id}` : "/resenhas"} title="Te Explico" subtitle="Ciência sem complicar" isNew={Boolean(newReview)} />
               <HomePortal href={newProduct ? `/vitrine/${newProduct.id}` : "/vitrine"} title="Meus Achados" subtitle="O que ficou na bancada" isNew={Boolean(newProduct)} imageUrl={portalImage} />
             </nav>
@@ -120,7 +119,7 @@ export default async function Home() {
           <blockquote>“{dailyQuoteText}”</blockquote>
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/pilulas" className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[.18em] text-[var(--champagne)]">Quero outra dose →</Link>
-            <QuoteShareButton quote={dailyQuoteText} className="home-quote-share" />
+            <QuoteShareButton id={quote?.id} quote={dailyQuoteText} className="home-quote-share" />
           </div>
         </section>
 
@@ -133,7 +132,7 @@ export default async function Home() {
                 <p className="eyebrow">Papo de Mulher</p>
                 <h2 id="conversation-of-week" className="section-title mt-3">{featuredConversation.title}</h2>
                 <p className="muted mt-4 leading-7">{featuredConversation.content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 220)}…</p>
-                <Link href={`/blog/${featuredConversation.id}`} className="luxe-button mt-6 self-start">Entrar na roda →</Link>
+                <Link href={`/blog/${featuredConversation.slug}`} className="luxe-button mt-6 self-start">Entrar na roda →</Link>
               </div>
             </article>
           </section>
@@ -147,7 +146,7 @@ export default async function Home() {
               {conversations.map((comment) => {
                 const journal = Array.isArray(comment.journal) ? comment.journal[0] : comment.journal;
                 const name = comment.hide_reader_name ? "Anônima" : comment.reader_name?.trim().split(/\s+/)[0] || "Uma leitora";
-                return <article key={comment.id} className="luxe-card p-6"><p className="eyebrow">{journal?.category || "Papo de Mulher"}</p><p className="mt-4 font-display text-2xl leading-tight text-[var(--champagne-pale)]">“{comment.body.slice(0, 180)}{comment.body.length > 180 ? "…" : ""}”</p><p className="mt-5 text-sm text-[var(--muted)]">— {name}</p>{comment.journal_id && <Link href={(journal?.category === "Estudei para te explicar" ? "/resenhas/" : "/blog/") + comment.journal_id} className="mt-5 inline-flex text-xs font-bold uppercase tracking-[.14em] text-[var(--champagne)]">Continuar a conversa →</Link>}</article>;
+                return <article key={comment.id} className="luxe-card p-6"><p className="eyebrow">{journal?.category || "Papo de Mulher"}</p><p className="mt-4 font-display text-2xl leading-tight text-[var(--champagne-pale)]">“{comment.body.slice(0, 180)}{comment.body.length > 180 ? "…" : ""}”</p><p className="mt-5 text-sm text-[var(--muted)]">— {name}</p>{comment.journal_id && <Link href={journal?.slug ? "/blog/" + journal.slug : "/resenhas/" + comment.journal_id} className="mt-5 inline-flex text-xs font-bold uppercase tracking-[.14em] text-[var(--champagne)]">Continuar a conversa →</Link>}</article>;
               })}
             </div>
           </section>
@@ -174,7 +173,7 @@ export default async function Home() {
         <section className="section-space">
           <div className="section-kicker"><span className="eyebrow">Mais leituras da roda</span></div>
           <h2 className="section-title mb-8">Entre nós,<br /><em>sem filtro</em></h2>
-          {posts.length ? <div className="editorial-grid">{posts.map((post) => <Link key={post.id} href={post.category === "Estudei para te explicar" ? `/resenhas/${post.id}` : `/blog/${post.id}`} className="luxe-card group block"><div className="relative aspect-[4/3]">{post.image_url ? <Image src={post.image_url} alt="" fill sizes="(max-width:760px) 100vw,33vw" className="object-cover transition duration-700 group-hover:scale-105" unoptimized /> : <div className="h-full bg-gradient-to-br from-[#76283b] to-[#16070b]" />}</div><div className="p-6"><p className="eyebrow">{post.category || "Papo de Mulher"}</p><h3 className="font-display mt-3 text-3xl leading-none">{post.title}</h3><span className="mt-5 inline-flex text-xs font-bold uppercase tracking-[.16em] text-[var(--champagne)]">Continuar a conversa →</span></div></Link>)}</div> : <div className="empty-state">A próxima conversa ainda está tomando forma. Volta daqui a pouco — eu prometo contar tudo. ☕</div>}
+          {posts.length ? <div className="editorial-grid">{posts.map((post) => <Link key={post.id} href={post.category === "Estudei para te explicar" ? `/resenhas/${post.id}` : `/blog/${post.slug}`} className="luxe-card group block"><div className="relative aspect-[4/3]">{post.image_url ? <Image src={post.image_url} alt="" fill sizes="(max-width:760px) 100vw,33vw" className="object-cover transition duration-700 group-hover:scale-105" unoptimized /> : <div className="h-full bg-gradient-to-br from-[#76283b] to-[#16070b]" />}</div><div className="p-6"><p className="eyebrow">{post.category || "Papo de Mulher"}</p><h3 className="font-display mt-3 text-3xl leading-none">{post.title}</h3><span className="mt-5 inline-flex text-xs font-bold uppercase tracking-[.16em] text-[var(--champagne)]">Continuar a conversa →</span></div></Link>)}</div> : <div className="empty-state">A próxima conversa ainda está tomando forma. Volta daqui a pouco — eu prometo contar tudo. ☕</div>}
         </section>
 
         <section className="section-space">

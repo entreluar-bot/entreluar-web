@@ -42,7 +42,7 @@ export default function ThemeGroupFilters({
                 <JournalCard
                   key={`journal-${item.id}`}
                   post={item.post}
-                  href={item.post.category === "Estudei para te explicar" ? `/resenhas/${item.id}` : `/blog/${item.id}`}
+                  href={item.post.category === "Estudei para te explicar" ? `/resenhas/${item.id}` : `/blog/${item.post.slug}`}
                 />
               ) : (
                 <ProductCard key={`product-${item.id}`} produto={item.product} />

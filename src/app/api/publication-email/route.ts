@@ -70,7 +70,13 @@ export async function POST(request: Request) {
     let automationId = body?.automationId || "";
     if (body?.action !== "retry") {
       if (!body?.kind || !body.contentId || !body.subject?.trim() || !body.preheader?.trim() || !body.headline?.trim() || !body.bodyHtml?.trim()) return NextResponse.json({ error: "Rascunho de e-mail incompleto." }, { status: 400 });
-      const email = config(body.kind, body.contentId);
+      let destination = body.contentId;
+      if (body.kind === "cronica") {
+        const { data } = await service.from("journal").select("slug").eq("id", body.contentId).single();
+        if (!data?.slug) throw new Error("Não encontrei o endereço da crônica.");
+        destination = data.slug;
+      }
+      const email = config(body.kind, destination);
       const { data, error } = await service.from("publication_email_automations").upsert({ content_type: email.contentType, content_id: body.contentId, subject: body.subject.trim(), preheader: body.preheader.trim(), headline: body.headline.trim(), body_html: body.bodyHtml.trim(), cta_text: email.ctaText, cta_url: email.ctaUrl, updated_at: new Date().toISOString() }, { onConflict: "content_type,content_id" }).select("id").single();
       if (error) throw error; automationId = data.id;
     }

@@ -21,6 +21,7 @@ export const metadata:Metadata={
     description: "Maturidade, corpo, relações, recomeços e autocuidado possível, com ciência, humor e conversa de amiga.",
     url: baseUrl,
     siteName: "Entreluar",
+    images: [{ url: "/luana.jpg", alt: "Luana, do Entreluar" }],
     locale: "pt_BR",
     type: "website",
   },
