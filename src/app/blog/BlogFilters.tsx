@@ -143,7 +143,7 @@ export default function BlogFilters({ posts, tagGroups = [] }: { posts: TaggedPo
               </div>
               <NewsletterSignup source="blog-lista" />
             </section>
-            <LoadMoreGrid noun="papos" items={remainingPosts.map((post) => <JournalCard key={post.id} post={post} href={`/blog/${post.id}`} />)} />
+            <LoadMoreGrid total={filteredPosts.length} noun="papos" items={remainingPosts.map((post) => <JournalCard key={post.id} post={post} href={`/blog/${post.id}`} />)} />
           </>
         ) : (
           <div className="empty-state">

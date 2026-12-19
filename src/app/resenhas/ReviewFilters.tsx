@@ -107,7 +107,7 @@ export default function ReviewFilters({ posts, tagGroups = [] }: { posts: Review
             <HighlightStrip picks={picks} />
             {picks.length > 0 && remainingPosts.length > 0 && <h2 className="rest-title font-display">Mais para você entender</h2>}
             {featuredPost && <FeaturedReview post={featuredPost} />}
-            <LoadMoreGrid noun="explicações" items={remainingPosts.map((post) => <JournalCard key={post.id} post={post} href={`/resenhas/${post.id}`} ctaLabel="Mais detalhes do que estudei →" />)} />
+            <LoadMoreGrid total={filteredPosts.length} noun="explicações" items={remainingPosts.map((post) => <JournalCard key={post.id} post={post} href={`/resenhas/${post.id}`} ctaLabel="Mais detalhes do que estudei →" />)} />
           </>
         ) : (
           <div className="empty-state">

@@ -1,3 +1,4 @@
+import { isRecent } from "../src/lib/recent";
 import { expect, test } from "@playwright/test";
 
 const mobileViewports = [
@@ -44,9 +45,19 @@ test("portais novos apontam direto para cada tipo de conteúdo", async ({ page }
   await page.goto("http://127.0.0.1:3004");
 
   const portals = page.getByRole("navigation", { name: "Escolha por onde começar" });
-  await expect(portals.getByRole("link", { name: /Vitrine/ })).toHaveAttribute("href", /^\/vitrine\/.+/);
-  await expect(portals.getByRole("link", { name: /Papo de Mulher/ })).toHaveAttribute("href", /^\/blog\/.+/);
-  await expect(portals.getByRole("link", { name: /Te Explico/ })).toHaveAttribute("href", /^\/resenhas\/.+/);
-  await expect(portals.getByText("NOVO")).toHaveCount(3);
+  for (const [name, path] of [["Meus Achados", "/vitrine"], ["Papo de Mulher", "/blog"], ["Te Explico", "/resenhas"]]) {
+    const link = portals.getByRole("link", { name: new RegExp(name) });
+    const recent = await link.getByText("NOVO").count();
+    await expect(link).toHaveAttribute("href", new RegExp("^" + path + (recent ? "/.+" : "") + "$"));
+  }
   await page.screenshot({ path: "test-results/home-desktop-1280x900.png", fullPage: false });
+});
+
+test("NOVO vale por 14 dias a partir da publicação", () => {
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  expect(isRecent("2026-12-19T12:00:00Z", now)).toBe(true);
+  expect(isRecent("2026-12-05T12:00:01Z", now)).toBe(true);
+  expect(isRecent("2026-12-05T12:00:00Z", now)).toBe(false);
+  expect(isRecent("2026-12-19T12:00:01Z", now)).toBe(false);
+  expect(isRecent(undefined, now)).toBe(false);
 });

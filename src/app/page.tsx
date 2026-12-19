@@ -1,3 +1,4 @@
+import { isRecent } from "@/lib/recent";
 import WeeklyLetter from "./ui/WeeklyLetter";
 import Image from "next/image";
 import Link from "next/link";
@@ -57,30 +58,28 @@ export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   const supabase = await createClient();
+  const now = Date.now();
   const [
     { data: productRows },
     { data: quoteRows },
     { data: journalRows },
-    { data: newProductRows },
-    { data: newPapoRows },
     { data: newReviewRows },
     { data: conversationRows },
   ] = await Promise.all([
-    supabase.from("products").select("*").order("created_at", { ascending: false }).limit(3),
+    supabase.from("products").select("*").lte("created_at", new Date(now).toISOString()).order("created_at", { ascending: false }).limit(3),
     supabase.from("quotes").select("*").order("created_at", { ascending: true }),
-    supabase.from("journal").select("*").eq("editorial_pillar", "papo").order("created_at", { ascending: false }).limit(3),
-    supabase.from("products").select("id,title,image_url,is_new,created_at").eq("is_new", true).order("created_at", { ascending: false }).limit(1),
-    supabase.from("journal").select("id,title,image_url,is_new,created_at").eq("is_new", true).eq("editorial_pillar", "papo").order("created_at", { ascending: false }).limit(1),
-    supabase.from("journal").select("id,title,image_url,is_new,created_at").eq("is_new", true).eq("category", "Estudei para te explicar").order("created_at", { ascending: false }).limit(1),
-    supabase.from("journal_comments").select("id,journal_id,reader_name,hide_reader_name,body,created_at,journal:journal_id(title,category)").eq("status", "approved").not("journal_id", "is", null).order("created_at", { ascending: false }).limit(3),
+    supabase.from("journal").select("*").eq("editorial_pillar", "papo").lte("created_at", new Date(now).toISOString()).order("created_at", { ascending: false }).limit(3),
+    supabase.from("journal").select("id,title,image_url,created_at").eq("category", "Estudei para te explicar").lte("created_at", new Date(now).toISOString()).order("created_at", { ascending: false }).limit(1),
+    supabase.from("journal_comments").select("id,journal_id,reader_name,hide_reader_name,body,created_at,journal:journal_id(title,category)").eq("status", "approved").not("journal_id", "is", null).lte("created_at", new Date(now).toISOString()).order("created_at", { ascending: false }).limit(3),
   ]);
 
   const products = (productRows || []) as Product[];
   const quotes = (quoteRows || []) as Quote[];
   const posts = (journalRows || []) as JournalPost[];
-  const newProduct = ((newProductRows || []) as Product[])[0] || null;
-  const newPapo = ((newPapoRows || []) as JournalPost[])[0] || null;
-  const newReview = ((newReviewRows || []) as JournalPost[])[0] || null;
+  const newProduct = isRecent(products[0]?.created_at, now) ? products[0] : null;
+  const newPapo = isRecent(posts[0]?.created_at, now) ? posts[0] : null;
+  const review = (newReviewRows as JournalPost[] | null)?.[0];
+  const newReview = isRecent(review?.created_at, now) ? review : null;
   const conversations = (conversationRows || []) as Array<{ id: string; journal_id?: string | null; reader_name?: string | null; hide_reader_name?: boolean; body: string; journal?: { title?: string | null; category?: string | null } | { title?: string | null; category?: string | null }[] | null }>;
   const featuredConversation = posts[0] || null;
   const quote = getDailyQuote(quotes);

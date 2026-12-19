@@ -127,7 +127,7 @@ export default function ProductFilters({ products, tagGroups = [] }: { products:
             <HighlightStrip picks={picks} />
             {picks.length > 0 && remainingProducts.length > 0 && <h2 className="rest-title font-display">Mais achados para você</h2>}
             {featuredProduct && <FeaturedProduct product={featuredProduct} />}
-            <LoadMoreGrid noun="achados" items={remainingProducts.map((product) => <ProductCard key={product.id} produto={product} />)} />
+            <LoadMoreGrid total={filteredProducts.length} noun="achados" items={remainingProducts.map((product) => <ProductCard key={product.id} produto={product} />)} />
           </>
         ) : (
           <div className="empty-state">
