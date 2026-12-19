@@ -1,3 +1,4 @@
+import WeeklyLetter from "./ui/WeeklyLetter";
 import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
@@ -151,6 +152,7 @@ export default async function Home() {
           <p className="muted max-w-2xl leading-7">Sem cadastro obrigatório e sem fórmula pronta. Você responde por aqui, recebe uma direção editorial na hora e decide se quer receber por email um guia prático feito a partir das suas respostas.</p>
           <EntreluarMaps />
         </section>
+        <WeeklyLetter source="home-mapas" />
 
         <section className="section-space">
           <div className="section-kicker"><span className="eyebrow">Temas da comunidade</span></div>

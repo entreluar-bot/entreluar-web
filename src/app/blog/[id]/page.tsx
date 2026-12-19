@@ -1,3 +1,4 @@
+import WeeklyLetter from "../../ui/WeeklyLetter";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -77,6 +78,7 @@ export default async function BlogPost({ params }: { params: Promise<{ id: strin
 
           {poll && <PollWidget poll={poll.poll} options={poll.options} counts={poll.counts} />}
 
+          <WeeklyLetter source="blog-post" />
           <ConversationCircle postId={post.id} postTitle={post.title} postCreatedAt={post.created_at} comments={comments} question={post.reader_question} contentType="journal" variant="journal" />
 
           {nextPost && <section className="next-reading" aria-label="A próxima conversa"><p className="eyebrow">A próxima conversa</p><Link href={`/blog/${nextPost.id}`} className="luxe-card mt-3 block p-6"><p className="font-display text-2xl leading-tight text-[var(--champagne-pale)]">{nextPost.title}</p><span className="mt-4 inline-flex text-xs font-bold uppercase tracking-[.14em] text-[var(--champagne)]">Continuar na roda →</span></Link></section>}

@@ -12,11 +12,13 @@ type NewsletterSignupProps = {
 export default function NewsletterSignup({ source, compact = false, buttonLabel = "Quero ficar por dentro" }: NewsletterSignupProps) {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   const subscribe = async (event: FormEvent) => {
     event.preventDefault();
     setLoading(true);
+    setError("");
     setMessage("");
     try {
       const response = await fetch("/api/subscribe", {
@@ -28,8 +30,8 @@ export default function NewsletterSignup({ source, compact = false, buttonLabel 
       if (!response.ok || data.error) throw new Error(data.error || "Não consegui concluir o cadastro.");
       setEmail("");
       setMessage(data.message || "Pronto! Agora você fica por dentro dos emails e convites da Entreluar. ✨");
-    } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "Tente novamente em instantes.");
+    } catch {
+      setError("Não consegui confirmar seu email. Tente novamente em instantes.");
     } finally {
       setLoading(false);
     }
@@ -38,6 +40,7 @@ export default function NewsletterSignup({ source, compact = false, buttonLabel 
   if (message) return <p className="newsletter-message" role="status">{message}</p>;
 
   return (
+    <div className="min-w-0">
     <form onSubmit={subscribe} className={compact ? "mt-5 grid gap-2" : "newsletter-inline-form"}>
       <label className="sr-only" htmlFor={`newsletter-email-${source}`}>Seu email</label>
       <input
@@ -52,5 +55,7 @@ export default function NewsletterSignup({ source, compact = false, buttonLabel 
       />
       <button type="submit" disabled={loading} className="newsletter-submit">{loading ? "…" : buttonLabel}</button>
     </form>
+    {error && <p className="mt-2 text-sm" role="alert">{error}</p>}
+    </div>
   );
 }
