@@ -1,4 +1,5 @@
 "use client";
+import { siteUrl } from "@/lib/share-metadata";
 
 import { useState } from "react";
 import { STORY_WIDTH as WIDTH, STORY_HEIGHT as HEIGHT, getCanvasContext, wrapText, drawBackground, canvasToFile, downloadFile } from "@/lib/share-canvas";
@@ -68,7 +69,7 @@ async function createQuoteImage(quote: string) {
 }
 
 export default function QuoteShareButton({ quote, id, className = "" }: QuoteShareButtonProps) {
-  const SHARE_TEXT = "Quer ver mais? Acesse: https://entreluar.com.br/pilulas" + (id ? "/" + id : "");
+  const SHARE_TEXT = "Quer ver mais? Acesse: " + siteUrl + "/pilulas" + (id ? "/" + id : "");
   const [message, setMessage] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
 

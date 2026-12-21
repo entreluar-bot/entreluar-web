@@ -1,11 +1,12 @@
 "use client";
+import { siteUrl } from "@/lib/share-metadata";
 
 import { useState } from "react";
 import { ROUTINE_PERIODS, ROUTINE_STEP_LABELS, type Routine, type RoutinePeriodKey } from "@/lib/routine";
 import { STORY_WIDTH as WIDTH, STORY_HEIGHT as HEIGHT, getCanvasContext, drawBackground, canvasToFile, downloadFile } from "@/lib/share-canvas";
 
 const FILE_NAME = "minha-rotina-entreluar.png";
-const SHARE_URL = "https://www.entreluar.com.br/minha-rotina";
+const SHARE_URL = siteUrl + "/minha-rotina";
 const SHARE_TEXT = `Essa é a minha rotina ✨ Monte a sua: ${SHARE_URL}`;
 
 function activeLinesForPeriod(routine: Routine, period: RoutinePeriodKey) {

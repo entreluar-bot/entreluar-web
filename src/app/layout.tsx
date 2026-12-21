@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/share-metadata";
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
@@ -8,10 +9,8 @@ import CampaignTracker from "./ui/CampaignTracker";
 const display=Cormorant_Garamond({subsets:["latin"],variable:"--font-display",weight:["400","500","600","700"]});
 const body=Manrope({subsets:["latin"],variable:"--font-body"});
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://entreluar.com.br';
-
 export const metadata:Metadata={
-  metadataBase: new URL(baseUrl),
+  metadataBase: new URL(siteUrl),
   title:{default:"Entreluar | Madura. Luminosa. Sem pedir licença.",template:"%s | Entreluar"},
   description:"Maturidade, corpo, relações, recomeços e autocuidado possível, com ciência, humor e conversa de amiga.",
   applicationName:"Entreluar",
@@ -19,7 +18,7 @@ export const metadata:Metadata={
   openGraph: {
     title: "Entreluar | Madura. Luminosa. Sem pedir licença.",
     description: "Maturidade, corpo, relações, recomeços e autocuidado possível, com ciência, humor e conversa de amiga.",
-    url: baseUrl,
+    url: siteUrl,
     siteName: "Entreluar",
     images: [{ url: "/luana.jpg", alt: "Luana, do Entreluar" }],
     locale: "pt_BR",
@@ -48,7 +47,7 @@ export default function RootLayout({children}:LayoutProps<"/">){
     "@context": "https://schema.org",
     "@type": "WebSite",
     "name": "Entreluar",
-    "url": baseUrl,
+    "url": siteUrl,
     "description": "Maturidade, corpo, relações, recomeços e autocuidado possível, com ciência, humor e conversa de amiga."
   };
 

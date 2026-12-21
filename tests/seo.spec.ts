@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { markAffiliateLinks } from "../src/lib/affiliate";
 
 const base = "http://127.0.0.1:3004";
-const site = "https://entreluar.com.br";
+const site = "https://www.entreluar.com.br";
 
 test("robots e sitemap apresentam páginas públicas canônicas", async ({ request }) => {
   const robots = await request.get(base + "/robots.txt");
@@ -17,6 +17,7 @@ test("robots e sitemap apresentam páginas públicas canônicas", async ({ reque
   expect(dates.length).toBe(urls.length);
   expect(dates.every(value => Number.isFinite(Date.parse(value)))).toBeTruthy();
   expect(new Set(dates).size).toBeGreaterThan(1);
+  expect(urls.every(url => new URL(url).origin === site)).toBe(true);
   expect(new Set(urls).size).toBe(urls.length);
   for (const slug of ["pele-cabelo", "menopausa-bem-estar", "relacoes-desejo", "familia-filhos", "recomecos-liberdade"]) {
     expect(urls).toContain(site + "/temas/" + slug);
@@ -25,6 +26,20 @@ test("robots e sitemap apresentam páginas públicas canônicas", async ({ reque
     expect(urls.some(url => url.startsWith(site + "/" + section + "/"))).toBeTruthy();
   }
   expect(urls.some(url => /\/blog\/[a-f0-9]{8}-[a-f0-9]{4}-/.test(url))).toBeFalsy();
+});
+
+test("canônico e Open Graph apontam ao endereço final com www", async ({ request }) => {
+  for (const path of ["/", "/blog", "/vitrine", "/sobre"]) {
+    const response = await request.get(base + path);
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+    const openGraph = html.match(/<meta property="og:url" content="([^"]+)"/)?.[1];
+    for (const url of [canonical, openGraph]) {
+      expect(url).toBeDefined();
+      expect(new URL(url!).href).toBe(site + path);
+    }
+  }
 });
 
 test("links de compra no HTML mantêm as fontes editoriais intactas", () => {

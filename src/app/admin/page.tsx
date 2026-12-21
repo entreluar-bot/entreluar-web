@@ -1,4 +1,5 @@
 "use client";
+import { siteUrl } from "@/lib/share-metadata";
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
@@ -1461,7 +1462,7 @@ export default function AdminDashboard() {
           const draft = publicationDrafts.product;
           const email = journalId ? {
             ...draft,
-            bodyHtml: `${draft.bodyHtml}<p><a href="https://entreluar.com.br/resenhas/${encodeURIComponent(journalId)}">Ler o Estudei para te explicar</a></p>`,
+            bodyHtml: `${draft.bodyHtml}<p><a href="${siteUrl}/resenhas/${encodeURIComponent(journalId)}">Ler o Estudei para te explicar</a></p>`,
           } : draft;
           const result = await sendPublicationEmail("vitrine", productId, email);
           const label = journalId ? "e-mail da Vitrine e do Estudei" : "e-mail da Vitrine";
@@ -1670,8 +1671,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-col items-end gap-3">
               <div className="text-right text-[var(--color-gold-light)] opacity-70 text-xs">
-                <p className="font-bold tracking-widest uppercase">Versão 2.54</p>
-                <p>Atualizado em 19/12/2026 às 12:13</p>
+                <p className="font-bold tracking-widest uppercase">Versão 2.55</p>
+                <p>Atualizado em 21/12/2026 às 11:15</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <InstallAppButton variant="admin" />
@@ -3358,7 +3359,7 @@ export default function AdminDashboard() {
                   </select>
 
                   <textarea 
-                    placeholder="Conte o tema, o sentimento que quer transmitir e, se houver, cole o link exato da página. Ex.: 'Apresentar minha resenha sobre vitamina C: https://entreluar.com.br/resenhas/...'" 
+                    placeholder="Conte o tema, o sentimento que quer transmitir e, se houver, cole o link exato da página. Ex.: 'Apresentar minha resenha sobre vitamina C: https://www.entreluar.com.br/resenhas/...'"
                     value={nlContext} 
                     onChange={(e) => setNlContext(e.target.value)} 
                     rows={3} 

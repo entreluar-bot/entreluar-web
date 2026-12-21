@@ -1,8 +1,9 @@
+import { siteUrl } from "@/lib/share-metadata";
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: { userAgent: "*", allow: "/", disallow: ["/admin/", "/api/"] },
-    sitemap: "https://entreluar.com.br/sitemap.xml",
+    sitemap: siteUrl + "/sitemap.xml",
   };
 }

@@ -1,10 +1,13 @@
-export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://entreluar.com.br";
+// A Vercel redireciona o domínio sem www. Os links públicos devem apontar direto ao destino.
+export const siteUrl = "https://www.entreluar.com.br";
 export const fallbackShareImage = "/luana.jpg";
 
 export function absoluteUrl(pathOrUrl?: string | null) {
   if (!pathOrUrl) return new URL(fallbackShareImage, siteUrl).toString();
   try {
-    return new URL(pathOrUrl, siteUrl).toString();
+    const url = new URL(pathOrUrl, siteUrl);
+    if (url.hostname === "entreluar.com.br") return siteUrl + url.pathname + url.search + url.hash;
+    return url.toString();
   } catch {
     return new URL(fallbackShareImage, siteUrl).toString();
   }

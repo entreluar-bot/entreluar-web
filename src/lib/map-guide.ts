@@ -1,3 +1,4 @@
+import { siteUrl } from "./share-metadata";
 import { renderPremiumEmail } from "./email-template";
 
 export type SkinGuide = {
@@ -74,6 +75,6 @@ export function buildMapGuideEmail(guide: MapGuide) {
     headline: skin ? "Seu guia de pele chegou." : "Sua travessia merece conversa boa.",
     bodyHtml: skin ? skinGuideBody(guide) : menopauseGuideBody(guide),
     ctaText: skin ? "Ver meus conteúdos de pele" : "Ler sobre menopausa e corpo",
-    ctaUrl: skin ? "https://entreluar.com.br/temas/pele-cabelo" : "https://entreluar.com.br/temas/menopausa-bem-estar",
+    ctaUrl: skin ? siteUrl + "/temas/pele-cabelo" : siteUrl + "/temas/menopausa-bem-estar",
   });
 }

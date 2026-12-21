@@ -1,3 +1,4 @@
+import { siteUrl } from "./share-metadata";
 import { Resend } from "resend";
 import { renderPremiumEmail } from "./email-template";
 import { applyUnsubscribe, unsubscribeHeaders } from "./unsubscribe";
@@ -16,7 +17,7 @@ export function buildWelcomeEmail() {
 <p>Se chegou por um dos mapas, lembra de uma coisa importante: suas respostas não entram no cadastro. Elas ficam com você. A carta é apenas um jeito de continuar a conversa.</p>
 <p>Agora me conta: <strong>que assunto você gostaria de ver por aqui?</strong> É só responder este email. Eu leio tudo, e sua pergunta pode virar um Papo de Mulher. 💛</p>`,
     ctaText: "Entrar na roda",
-    ctaUrl: "https://entreluar.com.br/blog",
+    ctaUrl: siteUrl + "/blog",
   });
 }
 

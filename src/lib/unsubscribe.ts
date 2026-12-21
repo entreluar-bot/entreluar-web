@@ -1,6 +1,6 @@
+import { siteUrl } from "./share-metadata";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-const SITE_URL = "https://entreluar.com.br";
 const FALLBACK_LINK = "mailto:luana@entreluar.com.br?subject=Quero%20sair%20da%20lista";
 
 /** Marcador usado no HTML do email; trocado pelo link de cada pessoa na hora do envio. */
@@ -22,7 +22,7 @@ function linkFor(path: string, email: string) {
   const token = sign(email);
   if (!token) return null;
   const query = new URLSearchParams({ e: email.trim().toLowerCase(), t: token });
-  return `${SITE_URL}${path}?${query.toString()}`;
+  return `${siteUrl}${path}?${query.toString()}`;
 }
 
 /** Página com confirmação, usada no rodapé do corpo do email. */

@@ -1,9 +1,9 @@
+import { siteUrl } from "./share-metadata";
 import { Resend } from "resend";
 import { renderPremiumEmail } from "./email-template";
 import { applyUnsubscribe, unsubscribeHeaders } from "./unsubscribe";
 
 const FROM = "Luana <luana@entreluar.com.br>";
-const SITE = "https://entreluar.com.br";
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[char] || char);
 
@@ -15,7 +15,7 @@ export async function sendCommentNotification(opts: { email: string; kind: Kind;
   if (!apiKey) return false;
   const firstName = opts.readerName?.trim().split(/\s+/)[0];
   const greeting = firstName ? `${escapeHtml(firstName)}, ` : "";
-  const url = opts.path && opts.path.startsWith("/") ? `${SITE}${opts.path}` : SITE;
+  const url = opts.path && opts.path.startsWith("/") ? `${siteUrl}${opts.path}` : siteUrl;
   const content = opts.kind === "reply"
     ? {
         subject: "A Luana respondeu o seu comentário 💛",

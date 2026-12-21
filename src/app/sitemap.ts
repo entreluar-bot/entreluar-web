@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/share-metadata";
 import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { PAPO_DE_MULHER_CATEGORIES, THEME_GROUPS } from "@/lib/theme-groups";
@@ -5,7 +6,6 @@ import { PAPO_DE_MULHER_CATEGORIES, THEME_GROUPS } from "@/lib/theme-groups";
 export const dynamic = "force-dynamic";
 type Row = { id: string; slug?: string; updated_at?: string; created_at?: string; last_reviewed_at?: string; category?: string };
 type Link = { content_id: string; tag_id: string; created_at: string };
-const base = "https://entreluar.com.br";
 
 function latest(...dates: (string | undefined)[]) {
   const times = dates.map(d => Date.parse(d || "")).filter(t => t <= Date.now());
@@ -34,7 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
   const result: MetadataRoute.Sitemap = [];
   function add(path: string, date?: Date) {
-    result.push({ url: base + path, ...(date && { lastModified: date }) });
+    result.push({ url: siteUrl + path, ...(date && { lastModified: date }) });
   }
   const summaryDates = new Map(summaries.map(s => [s.content_id, s.updated_at]));
   // A publicação é a primeira alteração comprovada. Edições e resumos têm precedência pela data.
